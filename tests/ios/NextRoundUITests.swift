@@ -89,6 +89,9 @@ final class NextRoundUITests: XCTestCase {
         XCTAssertTrue(text("The timer kept running").waitForExistence(timeout: 10),
                       "No message after returning.\n\(app.debugDescription)")
         XCTAssertTrue(button("Pause workout").exists, "Returning paused the workout")
+        // The five-minute countdown began while the app was off screen.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '04:'")).firstMatch.exists,
+                      "The countdown did not move on.\n\(app.debugDescription)")
         capture("returned")
     }
 

@@ -25,7 +25,7 @@ settle() {
   for _ in $(seq 60); do
     load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
     echo "$(date -u +%T) load $load"
-    [ "$load" -ge 10 ] || return 0
+    [ "$load" -ge 20 ] || return 0
     sleep 15
   done
   echo 'warning: the simulator is still busy; testing anyway' >&2

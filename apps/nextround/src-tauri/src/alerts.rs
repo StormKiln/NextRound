@@ -157,6 +157,10 @@ mod device {
         rt.update();
         rt.background = visible == 0;
         if visible != 0 {
+            // iOS does not always suspend the app, but cues were silent either way, so say so.
+            if let Some(session) = rt.session.as_mut() {
+                session.catch_up(0);
+            }
             unsafe { nr_alerts_clear() }
             return;
         }

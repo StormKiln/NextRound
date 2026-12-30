@@ -380,7 +380,7 @@ pub fn cue_at(config: &Config, elapsed_ms: u64) -> Option<&'static str> {
     }
 }
 
-/// Shown briefly after the timer caught up with time it spent suspended.
+/// Shown briefly when a running workout comes back on screen.
 const CAUGHT_UP: &str = "The timer kept running while NextRound was in the background.";
 pub struct Session {
     pub config: Config,
@@ -951,6 +951,12 @@ mod tests {
         assert_eq!(session.advance(50, false), None);
         session.advance(6000, false);
         assert!(session.notice.is_none());
+
+        // Coming back without having been suspended leaves the time alone.
+        let elapsed = session.elapsed;
+        session.catch_up(0);
+        assert_eq!(session.elapsed, elapsed);
+        assert_eq!(session.notice.as_deref(), Some(CAUGHT_UP));
 
         session.paused = true;
         session.catch_up(60_000);
