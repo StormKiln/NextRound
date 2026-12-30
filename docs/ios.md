@@ -11,7 +11,7 @@ make build-ios-simulator   # generate the Xcode project and build for the simula
 make test-ios              # run the UI tests on an iPhone and an iPad simulator
 ```
 
-`apps/nextround/src-tauri/gen/apple` is generated and never committed. Change `tauri.ios.conf.json`, `Info.ios.plist`, the files in `ios/` or `scripts/ios-project.sh` instead. CI runs both commands for every pull request that touches the app.
+`apps/nextround/src-tauri/gen/apple` is generated and never committed. Change `tauri.ios.conf.json`, `Info.ios.plist`, the files in `ios/` or `scripts/ios-project.sh` instead. CI runs both commands for every pull request that touches the app. The iPhone test uses the newest simulator that Xcode supports, and the iPad test the oldest with iOS 27.
 
 ## What happens when you leave the app
 

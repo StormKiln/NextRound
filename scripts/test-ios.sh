@@ -10,10 +10,13 @@ xcodegen generate --quiet --spec tests/ios/project.yml
 xcodebuild build-for-testing -quiet -project tests/ios/NextRoundUITests.xcodeproj \
   -scheme NextRoundUITests -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$results/build"
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 status=0
-for family in iPhone iPad; do
-  device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family")
-  echo "::group::$family simulator $device"
+# Between them, the two devices cover the oldest and newest systems that this Xcode can test.
+for choice in 'iPhone newest' 'iPad oldest'; do
+  read -r family age <<< "$choice"
+  device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family" "$age" "$sdk")
+  echo "::group::$family simulator $device ($age iOS up to $sdk)"
   xcrun simctl bootstatus "$device" -b
   # A reinstall forgets earlier permission answers and saved data.
   xcrun simctl uninstall "$device" com.stormkiln.nextround || true
@@ -21,7 +24,7 @@ for family in iPhone iPad; do
   # Streamed because the simulator discards these messages within minutes.
   xcrun simctl spawn "$device" log stream --style compact --level debug \
     --predicate 'subsystem == "com.stormkiln.nextround" OR
-      (subsystem CONTAINS[c] "usernotifications" AND eventMessage CONTAINS "com.stormkiln.nextround")' \
+      (subsystem CONTAINS[c] "usernotifications" AND (process == "SpringBoard" OR eventMessage CONTAINS "com.stormkiln.nextround"))' \
     > "$results/$family.log" &
   stream=$!
   xcodebuild test-without-building -project tests/ios/NextRoundUITests.xcodeproj \
@@ -31,7 +34,7 @@ for family in iPhone iPad; do
   xcrun xcresulttool export attachments --path "$results/$family.xcresult" \
     --output-path "$results/$family" || true
   if [ "$status" -ne 0 ]; then
-    head -200 "$results/$family.log" | cut -c1-400 || true
+    head -300 "$results/$family.log" | cut -c1-400 || true
     # Artifacts are not always reachable, so put small copies of the screens in the log.
     find "$results/$family" -type f -name '*.png' | while read -r shot; do
       sips -Z 640 -s format jpeg -s formatOptions 40 "$shot" --out "$results/shot.jpg" > /dev/null || continue

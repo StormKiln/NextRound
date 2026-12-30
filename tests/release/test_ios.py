@@ -16,19 +16,22 @@ def load(name):
 
 
 class SimulatorTests(unittest.TestCase):
-    def test_prefers_the_newest_runtime_and_ignores_older_systems(self):
+    def test_picks_the_oldest_or_newest_runtime_that_xcode_supports(self):
         runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-'
         devices = {
             runtime + '26-4': [{'name': 'iPhone 17', 'udid': 'old'}],
             runtime + '27-0': [{'name': 'iPhone 18', 'udid': 'first'}, {'name': 'iPad Pro', 'udid': 'pad'}],
             runtime + '27-2': [{'name': 'iPhone 18', 'udid': 'new'}],
+            runtime + '27-10': [{'name': 'iPhone 18', 'udid': 'beyond'}],
             'com.apple.CoreSimulator.SimRuntime.watchOS-27-0': [{'name': 'iPhone?', 'udid': 'watch'}],
         }
         select = load('ios-simulator').select
-        self.assertEqual(select(devices, 'iPhone'), 'new')
-        self.assertEqual(select(devices, 'iPad'), 'pad')
+        self.assertEqual(select(devices, 'iPhone', 'newest', '27.2'), 'new')
+        self.assertEqual(select(devices, 'iPhone', 'newest', '27.1'), 'first')
+        self.assertEqual(select(devices, 'iPhone', 'oldest', '27.2'), 'first')
+        self.assertEqual(select(devices, 'iPad', 'newest', '27.2'), 'pad')
         with self.assertRaises(SystemExit):
-            select({runtime + '26-4': devices[runtime + '26-4']}, 'iPhone')
+            select({runtime + '26-4': devices[runtime + '26-4']}, 'iPhone', 'newest', '27.2')
 
 
 class AppMetadataTests(unittest.TestCase):
