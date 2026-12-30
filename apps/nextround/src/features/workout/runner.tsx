@@ -9,6 +9,7 @@ import { bookendSummary } from '@/features/history/bookend-summary';
 import { ResultActions } from '@/features/history/result-actions';
 import { LadderProgressPanel, LadderResult } from '@/features/ladder/progress';
 import { fullscreen } from '@/native/adapter';
+import { ios } from '@/native/platform';
 import { useWorkout, workoutError } from '@/state/workout';
 import '../countdown/checklist.css';
 import { returnToSetup } from './navigation';
@@ -108,14 +109,16 @@ export function Runner({ embedded = false }: { embedded?: boolean }) {
               ? 'Time for your workout'
               : `Round ${s.roundIndex + 1} of ${rounds}`}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Enter full screen"
-          onClick={() => void fullscreen(true)}
-        >
-          <Maximize size={19} />
-        </Button>
+        {!ios && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Enter full screen"
+            onClick={() => void fullscreen(true)}
+          >
+            <Maximize size={19} />
+          </Button>
+        )}
       </div>
       <div className="runner-content">
         <section
@@ -307,7 +310,7 @@ export function Runner({ embedded = false }: { embedded?: boolean }) {
           <Square size={16} />
           Stop
         </Button>
-        <span>Escape exits full screen. Your workout keeps running.</span>
+        {!ios && <span>Escape exits full screen. Your workout keeps running.</span>}
       </div>
       {useWorkout.getState().finishConfirmation && (
         <Dialog

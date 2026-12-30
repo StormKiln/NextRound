@@ -13,3 +13,4 @@ apps/nextround/src-tauri/gen/
 __pycache__/
 
 /testflight/
+tests/ios/*.xcodeproj/

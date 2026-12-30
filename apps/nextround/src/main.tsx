@@ -37,6 +37,7 @@ import { useUpdates } from '@/features/settings/updates';
 import { WorkoutRoute } from '@/features/workout/bookend-runner';
 import { Completion } from '@/features/workout/runner';
 import { native } from '@/native/adapter';
+import { ios } from '@/native/platform';
 import { restoreScreenDrafts } from '@/state/screen-reload';
 import { useWorkout } from '@/state/workout';
 import icon from '../../../assets/icons/ios/AppIcon.appiconset/AppIcon.png';
@@ -158,7 +159,7 @@ function Shell() {
         else unlisten = fn;
       });
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && native && !document.querySelector('dialog[open]'))
+      if (event.key === 'Escape' && native && !ios && !document.querySelector('dialog[open]'))
         void getCurrentWindow().setFullscreen(false);
     };
     window.addEventListener('keydown', handleEscape);

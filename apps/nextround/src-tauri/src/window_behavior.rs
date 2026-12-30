@@ -8,6 +8,7 @@ pub enum CloseBehavior {
     Minimize,
     Quit,
 }
+#[cfg(any(desktop, test))]
 #[derive(Debug, PartialEq)]
 pub enum CloseAction {
     Block,
@@ -15,6 +16,7 @@ pub enum CloseAction {
     ConfirmQuit,
     Quit,
 }
+#[cfg(any(desktop, test))]
 pub fn close_action(behavior: CloseBehavior, installing: bool, active: bool) -> CloseAction {
     if installing {
         CloseAction::Block

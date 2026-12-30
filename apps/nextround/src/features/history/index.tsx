@@ -19,6 +19,7 @@ import {
 } from '@/features/sessions/history';
 import { readTraining, trainingKey } from '@/features/sessions/repository';
 import { fullscreen } from '@/native/adapter';
+import { deviceName } from '@/native/platform';
 import { useWorkout } from '@/state/workout';
 import { bookendSummary } from './bookend-summary';
 import { mutateHistoryIntoCache, readHistoryIntoCache } from './cache';
@@ -183,7 +184,7 @@ export function History() {
       <h1 ref={historyHeading} tabIndex={-1}>
         Workout history
       </h1>
-      <p>Completed sessions you chose to save. Stored on this Mac.</p>
+      <p>Completed sessions you chose to save. Stored on this {deviceName}.</p>
       {notice && !detail && <p role="status">{notice}</p>}
       {
         <section className="history-filters" aria-label="Filter history">

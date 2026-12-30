@@ -4,10 +4,12 @@ import { Dialog } from '@/components/dialog';
 import { ExternalLink } from '@/components/external-link';
 import { Button } from '@/components/ui/button';
 import { BackupPanel } from '@/features/backup/panel';
+import { deviceName, ios } from '@/native/platform';
 import icon from '../../../../../assets/icons/ios/AppIcon.appiconset/AppIcon.png';
 import { version } from '../../../package.json';
 import { EquipmentSettings } from './equipment-settings';
 import { GeneralSettings } from './general';
+import { IosSettings } from './ios-settings';
 import { UpdatePanel } from './update-panel';
 import { useUpdates } from './updates';
 
@@ -37,14 +39,16 @@ export function Settings({
             <Settings2 size={17} />
             General
           </Button>
-          <Button
-            variant="ghost"
-            aria-pressed={section === 'updates'}
-            onClick={() => setSection('updates')}
-          >
-            <Download size={17} />
-            Updates
-          </Button>
+          {!ios && (
+            <Button
+              variant="ghost"
+              aria-pressed={section === 'updates'}
+              onClick={() => setSection('updates')}
+            >
+              <Download size={17} />
+              Updates
+            </Button>
+          )}
           <Button
             variant="ghost"
             aria-pressed={section === 'about'}
@@ -83,7 +87,11 @@ export function Settings({
           {section === 'backup' ? (
             <BackupPanel />
           ) : section === 'general' ? (
-            <GeneralSettings />
+            ios ? (
+              <IosSettings />
+            ) : (
+              <GeneralSettings />
+            )
           ) : section === 'equipment' ? (
             <EquipmentSettings />
           ) : section === 'about' ? (
@@ -97,7 +105,10 @@ export function Settings({
                 <ExternalLink page="releases">Release notes</ExternalLink>
                 <ExternalLink page="issues">Feedback &amp; support</ExternalLink>
               </div>
-              <p className="muted">Made for macOS. Saved workouts and history stay on this Mac.</p>
+              <p className="muted">
+                Made for {ios ? 'iPhone and iPad' : 'macOS'}. Saved workouts and history stay on
+                this {deviceName}.
+              </p>
             </>
           ) : (
             <UpdatePanel />

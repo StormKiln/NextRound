@@ -4,6 +4,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { Button } from '@/components/ui/button';
+import { deviceName } from '@/native/platform';
 import { mutateHistoryIntoCache, readHistoryIntoCache } from './cache';
 import { setNativeNoteGuard, useNoteGuard } from './note-guard';
 import { normalizeNote } from './note-text';
@@ -105,7 +106,7 @@ export function NoteEditor({
     <>
       <Dialog title="Workout note" className="history-note-editor" onClose={close}>
         <div className="history-detail-body">
-          <p>Keep observations for this saved session. Notes stay on this Mac.</p>
+          <p>Keep observations for this saved session. Notes stay on this {deviceName}.</p>
           <label htmlFor="workout-note">Workout note</label>
           <textarea
             id="workout-note"

@@ -2,6 +2,8 @@ mod exercises;
 use tauri_plugin_opener::OpenerExt;
 mod audio;
 mod backup;
+#[cfg(target_os = "ios")]
+mod documents;
 mod history;
 mod history_export;
 mod spotify;
@@ -9,7 +11,7 @@ mod templates;
 pub mod timer;
 mod training;
 mod update_gate;
-#[cfg(feature = "direct-update")]
+#[cfg(all(feature = "direct-update", desktop))]
 mod updates;
 mod window_behavior;
 mod workout_files;
@@ -21,10 +23,9 @@ use std::{
     },
     time::{Duration, Instant, SystemTime},
 };
-use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
-    Emitter, Manager, State,
-};
+#[cfg(desktop)]
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager, State};
 use timer::{Config, Session, Snapshot};
 
 struct Runtime {
@@ -281,7 +282,7 @@ fn quit_app(app: tauri::AppHandle, state: State<'_, Shared>) -> Result<(), Strin
 
 #[tauri::command]
 fn distribution_channel() -> &'static str {
-    if cfg!(feature = "direct-update") {
+    if cfg!(all(feature = "direct-update", desktop)) {
         "direct"
     } else {
         "app-store"
@@ -335,8 +336,11 @@ fn restore_window(app: &tauri::AppHandle) {
         state.minimize_generation.fetch_add(1, Ordering::SeqCst);
     }
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
+        #[cfg(desktop)]
+        {
+            let _ = window.unminimize();
+            let _ = window.show();
+        }
         let _ = window.set_focus();
     }
 }
@@ -344,6 +348,7 @@ fn request_quit_confirmation(app: &tauri::AppHandle) {
     restore_window(app);
     let _ = app.emit("quit-requested", ());
 }
+#[cfg(desktop)]
 fn minimize_window(window: tauri::Window) {
     if !window.is_fullscreen().unwrap_or(false) {
         if let Err(error) = window.minimize() {
@@ -389,9 +394,50 @@ fn minimize_window(window: tauri::Window) {
     });
 }
 
+#[cfg(desktop)]
+fn install_menu(app: &tauri::App) -> tauri::Result<()> {
+    let menu = Menu::default(app.handle())?;
+    menu.remove_at(0)?;
+    let quit = MenuItem::with_id(
+        app,
+        "safe-quit",
+        "Quit NextRound",
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+    let app_menu = Submenu::with_items(
+        app,
+        "NextRound",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &settings,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+    menu.insert(&app_menu, 0)?;
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id().as_ref() == "settings" {
+            restore_window(app);
+            let _ = app.emit("open-settings", ());
+        }
+        if event.id().as_ref() == "safe-quit" {
+            app.exit(0);
+        }
+    });
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
-    #[cfg(feature = "direct-update")]
+    #[cfg(all(feature = "direct-update", desktop))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -434,7 +480,7 @@ pub fn run() {
             updates::check_app_update,
             updates::install_app_update
         ]);
-    #[cfg(not(feature = "direct-update"))]
+    #[cfg(not(all(feature = "direct-update", desktop)))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         set_training_guard,
         restore_workout,
@@ -473,40 +519,42 @@ pub fn run() {
         templates::read_workout_templates,
         templates::mutate_workout_templates
     ]);
-    builder
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let app = window.app_handle();
-                let behavior = app
-                    .state::<WindowSettings>()
-                    .preferences
-                    .lock()
-                    .map(|prefs| prefs.behavior)
-                    .unwrap_or_default();
-                let (installing, active) = app
-                    .try_state::<Shared>()
-                    .map(|state| {
-                        let rt = state.lock().unwrap_or_else(|e| e.into_inner());
-                        (
-                            rt.update_gate.busy,
-                            rt.training_active
-                                || rt.note_editing
-                                || rt
-                                    .session
-                                    .as_ref()
-                                    .is_some_and(|s| s.active() || s.needs_result_decision()),
-                        )
-                    })
-                    .unwrap_or((false, false));
-                match window_behavior::close_action(behavior, installing, active) {
-                    window_behavior::CloseAction::Block => {}
-                    window_behavior::CloseAction::Minimize => minimize_window(window.clone()),
-                    window_behavior::CloseAction::ConfirmQuit => request_quit_confirmation(app),
-                    window_behavior::CloseAction::Quit => app.exit(0),
-                }
+    // iOS has no close button, menu bar or windows to minimize.
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let app = window.app_handle();
+            let behavior = app
+                .state::<WindowSettings>()
+                .preferences
+                .lock()
+                .map(|prefs| prefs.behavior)
+                .unwrap_or_default();
+            let (installing, active) = app
+                .try_state::<Shared>()
+                .map(|state| {
+                    let rt = state.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        rt.update_gate.busy,
+                        rt.training_active
+                            || rt.note_editing
+                            || rt
+                                .session
+                                .as_ref()
+                                .is_some_and(|s| s.active() || s.needs_result_decision()),
+                    )
+                })
+                .unwrap_or((false, false));
+            match window_behavior::close_action(behavior, installing, active) {
+                window_behavior::CloseAction::Block => {}
+                window_behavior::CloseAction::Minimize => minimize_window(window.clone()),
+                window_behavior::CloseAction::ConfirmQuit => request_quit_confirmation(app),
+                window_behavior::CloseAction::Quit => app.exit(0),
             }
-        })
+        }
+    });
+    builder
         .setup(|app| {
             backup::Transaction::new(app.path().app_data_dir()?, app.path().app_config_dir()?)
                 .recover()
@@ -529,42 +577,8 @@ pub fn run() {
                 )),
                 minimize_generation: AtomicU64::new(0),
             });
-            let menu = Menu::default(app.handle())?;
-            menu.remove_at(0)?;
-            let quit = MenuItem::with_id(
-                app,
-                "safe-quit",
-                "Quit NextRound",
-                true,
-                Some("CmdOrCtrl+Q"),
-            )?;
-            let settings =
-                MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-            let app_menu = Submenu::with_items(
-                app,
-                "NextRound",
-                true,
-                &[
-                    &PredefinedMenuItem::about(app, None, None)?,
-                    &settings,
-                    &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::hide(app, None)?,
-                    &PredefinedMenuItem::hide_others(app, None)?,
-                    &PredefinedMenuItem::separator(app)?,
-                    &quit,
-                ],
-            )?;
-            menu.insert(&app_menu, 0)?;
-            app.set_menu(menu)?;
-            app.on_menu_event(|app, event| {
-                if event.id().as_ref() == "settings" {
-                    restore_window(app);
-                    let _ = app.emit("open-settings", ());
-                }
-                if event.id().as_ref() == "safe-quit" {
-                    app.exit(0);
-                }
-            });
+            #[cfg(desktop)]
+            install_menu(app)?;
             let audio = Audio::new().map_err(std::io::Error::other)?;
             let spotify = spotify::Spotify::load(app.path().app_config_dir()?.join("spotify.json"));
             app.manage(spotify.clone());

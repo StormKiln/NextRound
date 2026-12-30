@@ -1,18 +1,36 @@
 fn main() {
+    // UIKit and AppKit share no panels or power APIs, so each platform has its own native sources.
+    let ios = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios");
+    let (sources, frameworks): (&[&str], &[&str]) = if ios {
+        (
+            &["native/ios/media.m", "native/ios/documents.m"],
+            &[
+                "AVFoundation",
+                "Foundation",
+                "UIKit",
+                "UniformTypeIdentifiers",
+            ],
+        )
+    } else {
+        (
+            &[
+                "native/media.m",
+                "native/history_export.m",
+                "native/workout_files.m",
+                "native/spotify.m",
+            ],
+            &["AVFoundation", "IOKit", "AppKit", "UniformTypeIdentifiers"],
+        )
+    };
     cc::Build::new()
-        .file("native/media.m")
-        .file("native/history_export.m")
-        .file("native/workout_files.m")
-        .file("native/spotify.m")
+        .files(sources)
         .flag("-fobjc-arc")
         .compile("nextround_media");
-    println!("cargo:rustc-link-lib=framework=AVFoundation");
-    println!("cargo:rustc-link-lib=framework=IOKit");
-    println!("cargo:rerun-if-changed=native/media.m");
-    println!("cargo:rustc-link-lib=framework=AppKit");
-    println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
-    println!("cargo:rerun-if-changed=native/history_export.m");
-    println!("cargo:rerun-if-changed=native/workout_files.m");
-    println!("cargo:rerun-if-changed=native/spotify.m");
+    for source in sources {
+        println!("cargo:rerun-if-changed={source}");
+    }
+    for framework in frameworks {
+        println!("cargo:rustc-link-lib=framework={framework}");
+    }
     tauri_build::build()
 }

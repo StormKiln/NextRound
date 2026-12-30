@@ -7,6 +7,7 @@ impl Drop for Guard {
         OPEN.store(false, Ordering::Release);
     }
 }
+#[cfg(target_os = "macos")]
 extern "C" {
     fn nr_workout_file(
         saving: i32,
@@ -55,6 +56,40 @@ async fn panel(
     OPEN.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .map_err(|_| "A workout file dialog is already open.".to_string())?;
     let guard = Guard;
+    #[cfg(target_os = "ios")]
+    {
+        let saving = raw.is_some();
+        let bytes = crate::documents::present(
+            app,
+            crate::documents::Request {
+                kind: crate::documents::Kind::Json,
+                name: suggested_name,
+                contents: raw,
+                limit,
+                failure: "Choose a non-empty JSON file within the size limit.",
+            },
+            guard,
+        )
+        .await?;
+        if saving {
+            return Ok(bytes.map(|_| String::new()));
+        }
+        bytes
+            .map(String::from_utf8)
+            .transpose()
+            .map_err(|_| "Workout files must use UTF-8 text.".into())
+    }
+    #[cfg(target_os = "macos")]
+    modal_panel(app, raw, suggested_name, limit, guard).await
+}
+#[cfg(target_os = "macos")]
+async fn modal_panel(
+    app: tauri::AppHandle,
+    raw: Option<String>,
+    suggested_name: std::ffi::CString,
+    limit: usize,
+    guard: Guard,
+) -> Result<Option<String>, String> {
     let (sender, receiver) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         let _guard = guard;

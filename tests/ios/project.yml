@@ -1,0 +1,23 @@
+name: NextRoundUITests
+options:
+  deploymentTarget:
+    iOS: '27.0'
+targets:
+  # Drives the installed app by its bundle ID, so it needs no reference to the Tauri project.
+  NextRoundUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [NextRoundUITests.swift]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.stormkiln.nextround.uitests
+      GENERATE_INFOPLIST_FILE: YES
+      TARGETED_DEVICE_FAMILY: '1,2'
+      SWIFT_VERSION: '6.0'
+      CODE_SIGN_IDENTITY: '-'
+schemes:
+  NextRoundUITests:
+    build:
+      targets:
+        NextRoundUITests: [test]
+    test:
+      targets: [NextRoundUITests]
