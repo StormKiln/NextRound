@@ -13,7 +13,7 @@ final class NextRoundUITests: XCTestCase {
 
     private func button(_ label: String) -> XCUIElement {
         // iOS reports a web button that has a pressed state as a toggle or switch, not as a button.
-        let kinds: [XCUIElement.ElementType] = [.button, .toggleButton, .switch]
+        let kinds: [XCUIElement.ElementType] = [.button, .toggle, .switch, .checkBox]
         return app.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", label, kinds.map(\.rawValue))
         ).firstMatch
