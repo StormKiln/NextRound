@@ -12,14 +12,18 @@ final class NextRoundUITests: XCTestCase {
     }
 
     private func button(_ label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        // iOS reports a web button that has a pressed state as a toggle or switch, not as a button.
+        let kinds: [XCUIElement.ElementType] = [.button, .toggleButton, .switch]
+        return app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", label, kinds.map(\.rawValue))
+        ).firstMatch
     }
     private func text(_ content: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", content)).firstMatch
     }
     private func press(_ label: String) {
         let target = button(label)
-        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(label) is missing")
+        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(label) is missing from:\n\(app.debugDescription)")
         for _ in 0..<12 where !target.isHittable { app.swipeUp(velocity: .slow) }
         target.tap()
     }
