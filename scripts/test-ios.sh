@@ -15,6 +15,8 @@ for family in iPhone iPad; do
   device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family")
   echo "::group::$family simulator $device"
   xcrun simctl bootstatus "$device" -b
+  # A reinstall forgets earlier permission answers and saved data.
+  xcrun simctl uninstall "$device" com.stormkiln.nextround || true
   xcrun simctl install "$device" "$app"
   xcodebuild test-without-building -project tests/ios/NextRoundUITests.xcodeproj \
     -scheme NextRoundUITests -destination "id=$device" -derivedDataPath "$results/build" \
@@ -22,9 +24,11 @@ for family in iPhone iPad; do
   xcrun xcresulttool export attachments --path "$results/$family.xcresult" \
     --output-path "$results/$family" || true
   if [ "$status" -ne 0 ]; then
-    xcrun simctl spawn "$device" log show --last 5m --style compact \
-      --predicate 'process == "NextRound"' > "$results/$family.log" || true
-    tail -60 "$results/$family.log" || true
+    xcrun simctl spawn "$device" log show --last 10m --style compact \
+      --predicate '(process == "NextRound" AND NOT subsystem BEGINSWITH "com.apple.WebKit") OR
+        (process IN {"SpringBoard", "usernotificationsd"} AND eventMessage CONTAINS "com.stormkiln.nextround"
+          AND category CONTAINS[c] "notification")' > "$results/$family.log" || true
+    tail -150 "$results/$family.log" || true
   fi
   xcrun simctl shutdown "$device" || true
   echo '::endgroup::'

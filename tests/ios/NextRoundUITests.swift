@@ -66,8 +66,9 @@ final class NextRoundUITests: XCTestCase {
         press("Settings")
         press("Notify me of round changes")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow"].firstMatch
-        XCTAssertTrue(allow.waitForExistence(timeout: 20), "iOS did not ask for permission")
+        let allow = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Allow")).firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 20),
+                      "iOS did not ask for permission.\n\(app.debugDescription)\n\(springboard.debugDescription)")
         capture("alert-permission")
         allow.tap()
         press("Close Settings")
@@ -79,11 +80,13 @@ final class NextRoundUITests: XCTestCase {
         // The lead-in ends while the app is suspended, so its cue arrives as a notification.
         let alert = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Your workout has started")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 40), "No notification for the first round")
+        XCTAssertTrue(alert.waitForExistence(timeout: 40),
+                      "No notification for the first round.\n\(springboard.debugDescription)")
         capture("alert")
         sleep(5)
         app.activate()
-        XCTAssertTrue(text("The timer kept running").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("The timer kept running").waitForExistence(timeout: 10),
+                      "No message after returning.\n\(app.debugDescription)")
         XCTAssertTrue(button("Pause workout").exists, "Returning paused the workout")
         capture("returned")
     }

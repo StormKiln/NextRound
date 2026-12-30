@@ -69,6 +69,7 @@ void nr_alerts_permission(int ask, void (*done)(void *context, int allowed), voi
     if (ask) {
         [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
                               completionHandler:^(BOOL granted, NSError *error) {
+                                  if (error) NSLog(@"Notification permission failed: %@", error);
                                   done(context, granted ? 1 : 0);
                               }];
         return;
