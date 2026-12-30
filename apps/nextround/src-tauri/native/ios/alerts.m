@@ -66,15 +66,17 @@ void nr_alerts_schedule(const char *json) {
 // Calls `done` exactly once, on an arbitrary queue. Asking again after an answer shows no prompt.
 void nr_alerts_permission(int ask, void (*done)(void *context, int allowed), void *context) {
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
+    NSLog(@"Notification permission: %@", ask ? @"asking" : @"checking");
     if (ask) {
         [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
                               completionHandler:^(BOOL granted, NSError *error) {
-                                  if (error) NSLog(@"Notification permission failed: %@", error);
+                                  NSLog(@"Notification permission: granted=%d error=%@", granted, error);
                                   done(context, granted ? 1 : 0);
                               }];
         return;
     }
     [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        NSLog(@"Notification permission: status=%ld", (long)settings.authorizationStatus);
         done(context, settings.authorizationStatus == UNAuthorizationStatusAuthorized ? 1 : 0);
     }];
 }
