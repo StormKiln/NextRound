@@ -1,3 +1,7 @@
+export function preRelease(payload, build) {
+  const id = build.relationships?.preReleaseVersion?.data?.id;
+  return payload.included?.find((item) => item.type === 'preReleaseVersions' && item.id === id);
+}
 export function validateRequest(metadata, waitMinutes) {
   if (
     !/^\d+\.\d+\.\d+$/.test(metadata.version ?? '') ||
@@ -5,6 +9,8 @@ export function validateRequest(metadata, waitMinutes) {
     !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(metadata.bundle ?? '')
   )
     throw new Error('Provide a marketing version (x.y.z), build number and bundle identifier.');
+  if (!['MAC_OS', 'IOS'].includes(metadata.platform ?? 'MAC_OS'))
+    throw new Error('Platform must be MAC_OS or IOS.');
   const minutes = Number(waitMinutes);
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)
     throw new Error('Wait minutes must be an integer from 1 to 60.');
@@ -39,20 +45,22 @@ export async function pollProcessing({
       if (now() >= deadline && error?.name === 'TimeoutError') return null;
       throw error;
     }
-    if (payload.data.length > 1) throw new Error('Multiple builds matched the requested identity.');
-    const build = payload.data[0];
+    // The macOS and iOS apps share one App Store Connect record, so their build numbers may coincide.
+    const platform = metadata.platform ?? 'MAC_OS';
+    const matches = payload.data.filter((item) => {
+      const found = preRelease(payload, item);
+      return !found || found.attributes.platform === platform;
+    });
+    if (matches.length > 1) throw new Error('Multiple builds matched the requested identity.');
+    const build = matches[0];
     if (build) {
-      const preId = build.relationships?.preReleaseVersion?.data?.id;
-      const pre = payload.included?.find(
-        (item) => item.type === 'preReleaseVersions' && item.id === preId,
-      );
+      const pre = preRelease(payload, build);
       if (
         build.attributes.version !== metadata.build ||
-        pre?.attributes.version !== metadata.version ||
-        pre?.attributes.platform !== 'MAC_OS'
+        pre?.attributes.version !== metadata.version
       )
         throw new Error(
-          'Apple build identity does not match the requested macOS marketing version and build.',
+          'Apple build identity does not match the requested marketing version and build.',
         );
     }
     const state = build?.attributes.processingState ?? 'NOT_VISIBLE_YET';

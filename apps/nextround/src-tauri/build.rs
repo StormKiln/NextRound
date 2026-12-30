@@ -3,12 +3,17 @@ fn main() {
     let ios = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios");
     let (sources, frameworks): (&[&str], &[&str]) = if ios {
         (
-            &["native/ios/media.m", "native/ios/documents.m"],
+            &[
+                "native/ios/alerts.m",
+                "native/ios/documents.m",
+                "native/ios/media.m",
+            ],
             &[
                 "AVFoundation",
                 "Foundation",
                 "UIKit",
                 "UniformTypeIdentifiers",
+                "UserNotifications",
             ],
         )
     } else {

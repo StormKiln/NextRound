@@ -7,6 +7,8 @@ project="$native/gen/apple"
 # The project is disposable: regenerating it is the only way configuration changes are applied.
 rm -rf "$project"
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+# With Xcode 27, swift-rs needs llvm-objcopy to make release builds link (tauri-apps/tauri issue 16130).
+rustup component add llvm-tools
 npm exec --offline --yes --package=pnpm@12.8.1 -- pnpm tauri ios init --ci --skip-targets-install
 icons="$project/Assets.xcassets/AppIcon.appiconset"
 rm -rf "$icons"

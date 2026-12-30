@@ -43,6 +43,7 @@ import { useWorkout } from '@/state/workout';
 import icon from '../../../assets/icons/ios/AppIcon.appiconset/AppIcon.png';
 import { version } from '../package.json';
 import './styles.css';
+import './touch.css';
 
 const AmrapSetup = deferredScreen(() =>
   import('@/features/amrap/setup').then((module) => module.AmrapSetup),

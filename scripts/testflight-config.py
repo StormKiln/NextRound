@@ -17,10 +17,10 @@ def build_number(run, attempt):
     return f'{1 + run // 100}.{run % 100}.{attempt}'
 
 
-def validate_profile(profile, certificate, team, bundle):
+def validate_profile(profile, certificate, team, bundle, platform='OSX'):
     entitlements = profile.get('Entitlements', {})
     prefixes = profile.get('ApplicationIdentifierPrefix', [])
-    app_id = entitlements.get('com.apple.application-identifier')
+    app_id = entitlements.get('application-identifier' if platform == 'iOS' else 'com.apple.application-identifier')
     if profile.get('TeamIdentifier') != [team] or entitlements.get('com.apple.developer.team-identifier') != team:
         raise ValueError('Provisioning profile belongs to a different team')
     if len(prefixes) != 1 or app_id != f'{prefixes[0]}.{bundle}':
@@ -31,8 +31,10 @@ def validate_profile(profile, certificate, team, bundle):
         raise ValueError('Provisioning profile has expired')
     if profile.get('ProvisionedDevices') or profile.get('ProvisionsAllDevices') or entitlements.get('get-task-allow') or entitlements.get('com.apple.security.get-task-allow'):
         raise ValueError('An App Store distribution profile is required')
-    if profile.get('Platform') != ['OSX']:
-        raise ValueError('A macOS provisioning profile is required')
+    # iOS profiles also list the other systems that can run iPhone and iPad apps.
+    platforms = profile.get('Platform', [])
+    if platform not in platforms or (platform == 'OSX' and platforms != ['OSX']):
+        raise ValueError(f'A provisioning profile for {platform} is required')
     return app_id
 
 

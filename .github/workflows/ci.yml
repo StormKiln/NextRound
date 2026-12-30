@@ -74,7 +74,10 @@ jobs:
     if: needs.changes.outputs.full-ci == 'true'
     # Xcode 27 on macOS 27: the app targets iOS 27, which older images cannot build or run.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 100
+    env:
+      # The image's default Xcode is older than its newest iPhone and iPad simulators.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,9 +99,12 @@ jobs:
           key: rust-ios-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
       - name: Install locked dependencies
         run: make install
+      - name: Build the release app for devices without signing
+        run: make build-ios-unsigned
       - name: Build the simulator app
         run: make build-ios-simulator
       - name: Run workouts on iPhone and iPad simulators
+        timeout-minutes: 75
         run: make test-ios
       - name: Retain simulator screenshots and results
         if: always()

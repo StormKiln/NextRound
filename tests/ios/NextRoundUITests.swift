@@ -62,6 +62,39 @@ final class NextRoundUITests: XCTestCase {
         capture("settings")
     }
 
+    func testKeepsTimeAndAlertsInTheBackground() {
+        press("Settings")
+        press("Notify me of round changes")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Allow")).firstMatch
+        let asked = allow.waitForExistence(timeout: 120)
+        capture("alert-permission")
+        XCTAssertTrue(asked,
+                      "iOS did not ask for permission.\n\(app.debugDescription)\n\(springboard.debugDescription)")
+        allow.tap()
+        press("Close Settings")
+
+        press("Set a countdown")
+        press("Start countdown")
+        XCTAssertTrue(button("Pause workout").waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        // The lead-in ends while the app is suspended, so its cue arrives as a notification.
+        let alert = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Your workout has started")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 40),
+                      "No notification for the first round.\n\(springboard.debugDescription)")
+        capture("alert")
+        sleep(5)
+        app.activate()
+        XCTAssertTrue(text("The timer kept running").waitForExistence(timeout: 10),
+                      "No message after returning.\n\(app.debugDescription)")
+        XCTAssertTrue(button("Pause workout").exists, "Returning paused the workout")
+        // The five-minute countdown began while the app was off screen.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '04:'")).firstMatch.exists,
+                      "The countdown did not move on.\n\(app.debugDescription)")
+        capture("returned")
+    }
+
     func testOpensTheFilePicker() {
         press("Import workout")
         press("Choose")

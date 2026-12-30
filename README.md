@@ -272,11 +272,13 @@ The macOS app stores versioned JSON documents with atomic native writes for work
 
 GitHub downloads are Developer ID signed and notarized, with signed in-app updates. TestFlight/App Store builds update through Apple. The two distribution channels have separate local data; switching channels does not transfer your library or history. Updates do not install during an active workout or an unsaved result/note flow.
 
-**Planned:** iOS support and validation, cross-device synchronization decisions, and recommendations matched to available time and desired intensity. These are not shipped features. The existing history-based exercise suggestions are heuristics, not personalized coaching.
+**In development:** an iPhone and iPad app for iOS 27 and iPadOS 27, built from the same code. It is not released yet. See [how it behaves](docs/ios.md).
+
+**Planned:** cross-device synchronization decisions, and recommendations matched to available time and desired intensity. These are not shipped features. The existing history-based exercise suggestions are heuristics, not personalized coaching.
 
 ## Development
 
-NextRound uses a pnpm monorepo with a Tauri 2 macOS shell, React/TypeScript, Vite, Tailwind CSS, shadcn/ui components, Zustand, TanStack Router and TanStack Query. Shared workout types and validation live in `packages/core`; native timing, audio, storage and distribution adapters live in `apps/nextround/src-tauri`.
+NextRound uses a pnpm monorepo with a Tauri 2 shell for macOS and iOS, React/TypeScript, Vite, Tailwind CSS, shadcn/ui components, Zustand, TanStack Router and TanStack Query. Shared workout types and validation live in `packages/core`; native timing, audio, storage and distribution adapters live in `apps/nextround/src-tauri`.
 
 ```text
 apps/nextround/src/        React interface and feature integration
@@ -295,11 +297,13 @@ make check         # Types, tests, native checks, lint and frontend build
 make test-e2e      # Browser interaction tests
 make build-app     # Local ad-hoc-signed app for testing
 make build-macos   # Local app and DMG
+make build-ios-simulator  # iPhone and iPad app for the simulator (Xcode 27)
+make test-ios      # UI tests on iPhone and iPad simulators
 ```
 
 Before browser tests, install Chromium with `npm exec --offline --yes --package=pnpm@12.8.1 -- pnpm exec playwright install chromium`. Native production timing/audio require the macOS app; browser preview is for interface development.
 
-Local test builds are not public signed/notarized releases. See [contributing](CONTRIBUTING.md), [GitHub release instructions](docs/release.md) and [TestFlight packaging](docs/testflight-macos.md). PRs use required checks and the merge queue without required reviewer approvals.
+Local test builds are not public signed/notarized releases. See [contributing](CONTRIBUTING.md), [GitHub release instructions](docs/release.md) and TestFlight packaging for [macOS](docs/testflight-macos.md) and [iOS](docs/testflight-ios.md). PRs use required checks and the merge queue without required reviewer approvals.
 
 ## Further reading
 
