@@ -118,7 +118,7 @@ build-ios:
 	CI=true $(PNPM) tauri ios build --target aarch64 $(IOS_ARGS)
 
 # Proves the release build for devices compiles and is packaged correctly, without credentials.
-build-ios-unsigned:
+build-ios-unsigned: ios-project
 	$(MAKE) build-ios IOS_ARGS=--no-sign
 	rm -rf test-results/ios-device && mkdir -p test-results/ios-device
 	unzip -q apps/nextround/src-tauri/gen/apple/build/arm64/NextRound.ipa -d test-results/ios-device

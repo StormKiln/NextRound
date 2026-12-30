@@ -99,13 +99,13 @@ jobs:
           key: rust-ios-${{ runner.arch }}-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
       - name: Install locked dependencies
         run: make install
+      - name: Build the release app for devices without signing
+        run: make build-ios-unsigned
       - name: Build the simulator app
         run: make build-ios-simulator
       - name: Run workouts on iPhone and iPad simulators
         timeout-minutes: 75
         run: make test-ios
-      - name: Build the release app for devices without signing
-        run: make build-ios-unsigned
       - name: Retain simulator screenshots and results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
