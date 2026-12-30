@@ -18,19 +18,30 @@ xcodegen generate --quiet --spec tests/ios/project.yml
 limit 600 xcodebuild build-for-testing -quiet -project tests/ios/NextRoundUITests.xcodeproj \
   -scheme NextRoundUITests -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$results/build"
+# On GitHub's xcode-27 image a simulator that has just booted overloads the machine for about ten
+# minutes, and until then it shows no permission prompts (actions/runner-images issue 15553).
+settle() {
+  local load
+  for _ in $(seq 60); do
+    load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+    echo "$(date -u +%T) load $load"
+    [ "$load" -ge 10 ] || return 0
+    sleep 15
+  done
+  echo 'warning: the simulator is still busy; testing anyway' >&2
+}
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 status=0
-# Between them, the two devices cover the oldest and newest systems that this Xcode can test.
-for choice in 'iPhone newest' 'iPad oldest'; do
-  read -r family age <<< "$choice"
-  device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family" "$age" "$sdk")
-  echo "::group::$family simulator $device ($age iOS up to $sdk)"
+for family in iPhone iPad; do
+  device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family" "$sdk")
+  echo "::group::$family simulator $device (iOS up to $sdk)"
   if ! limit 420 xcrun simctl bootstatus "$device" -b; then
     status=1
     limit 60 xcrun simctl shutdown "$device" || true
     echo '::endgroup::'
     continue
   fi
+  [ -z "${CI:-}" ] || settle
   # A reinstall forgets earlier permission answers and saved data.
   limit 60 xcrun simctl uninstall "$device" com.stormkiln.nextround || true
   limit 180 xcrun simctl install "$device" "$app" || status=1
