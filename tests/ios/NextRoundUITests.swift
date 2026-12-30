@@ -62,6 +62,32 @@ final class NextRoundUITests: XCTestCase {
         capture("settings")
     }
 
+    func testKeepsTimeAndAlertsInTheBackground() {
+        press("Settings")
+        press("Notify me of round changes")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 20), "iOS did not ask for permission")
+        capture("alert-permission")
+        allow.tap()
+        press("Close Settings")
+
+        press("Set a countdown")
+        press("Start countdown")
+        XCTAssertTrue(button("Pause workout").waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        // The lead-in ends while the app is suspended, so its cue arrives as a notification.
+        let alert = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Your workout has started")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 40), "No notification for the first round")
+        capture("alert")
+        sleep(5)
+        app.activate()
+        XCTAssertTrue(text("The timer kept running").waitForExistence(timeout: 10))
+        XCTAssertTrue(button("Pause workout").exists, "Returning paused the workout")
+        capture("returned")
+    }
+
     func testOpensTheFilePicker() {
         press("Import workout")
         press("Choose")

@@ -1,3 +1,5 @@
+import { BackgroundAlerts } from './background-alerts';
+
 export function IosSettings() {
   return (
     <>
@@ -7,6 +9,7 @@ export function IosSettings() {
         Timing cues play alongside your music, and also when the device is set to silent. Use the
         volume buttons to adjust them.
       </p>
+      <BackgroundAlerts />
     </>
   );
 }

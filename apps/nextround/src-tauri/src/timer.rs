@@ -380,6 +380,8 @@ pub fn cue_at(config: &Config, elapsed_ms: u64) -> Option<&'static str> {
     }
 }
 
+/// Shown briefly after the timer caught up with time it spent suspended.
+const CAUGHT_UP: &str = "The timer kept running while NextRound was in the background.";
 pub struct Session {
     pub config: Config,
     pub elapsed: u64,
@@ -388,6 +390,7 @@ pub struct Session {
     pub result_resolved: bool,
     pub notice: Option<String>,
     last_second: u64,
+    caught_up_at: u64,
     finished: bool,
     completed_movements: u32,
 }
@@ -402,6 +405,7 @@ impl Session {
             result_resolved: false,
             notice: None,
             last_second: 0,
+            caught_up_at: 0,
             finished: false,
             completed_movements: 0,
         })
@@ -507,14 +511,30 @@ impl Session {
             );
             return None;
         }
-        self.elapsed = (self.elapsed.saturating_add(delta_ms))
-            .min(u64::from(self.config.lead_in_seconds) * 1000 + self.config.duration_ms());
+        self.add(delta_ms);
         let second = self.elapsed / 1000;
         if second == self.last_second {
             return None;
         }
         self.last_second = second;
+        if second > self.caught_up_at + 5 && self.notice.as_deref() == Some(CAUGHT_UP) {
+            self.notice = None;
+        }
         cue_at(&self.config, self.elapsed)
+    }
+    fn add(&mut self, delta_ms: u64) {
+        self.elapsed = (self.elapsed.saturating_add(delta_ms))
+            .min(u64::from(self.config.lead_in_seconds) * 1000 + self.config.duration_ms());
+    }
+    /// Counts time that passed while the app was suspended, without replaying the cues it missed.
+    pub fn catch_up(&mut self, delta_ms: u64) {
+        if !self.active() || self.paused {
+            return;
+        }
+        self.add(delta_ms);
+        self.last_second = self.elapsed / 1000;
+        self.caught_up_at = self.last_second;
+        self.notice = self.active().then(|| CAUGHT_UP.into());
     }
 }
 
@@ -918,6 +938,29 @@ mod tests {
         session.cancelled = true;
         assert_eq!(session.advance(10000, false), None);
         assert_eq!(session.snapshot().phase, "cancelled");
+    }
+
+    #[test]
+    fn catching_up_counts_suspended_time_without_replaying_cues() {
+        let mut session = Session::new(config()).unwrap();
+        session.advance(7000, false);
+        session.catch_up(60_000);
+        assert_eq!(session.elapsed, 67_000);
+        assert!(!session.paused);
+        assert_eq!(session.notice.as_deref(), Some(CAUGHT_UP));
+        assert_eq!(session.advance(50, false), None);
+        session.advance(6000, false);
+        assert!(session.notice.is_none());
+
+        session.paused = true;
+        session.catch_up(60_000);
+        assert_eq!(session.elapsed, 73_050);
+
+        session.paused = false;
+        session.catch_up(24 * 60 * 60 * 1000);
+        assert!(session.needs_result_decision());
+        assert!(session.notice.is_none());
+        assert_eq!(session.snapshot().remaining_ms, 0);
     }
 
     #[test]

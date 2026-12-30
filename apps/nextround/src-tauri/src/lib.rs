@@ -1,7 +1,10 @@
+#[cfg(any(target_os = "ios", test))]
+mod alerts;
 mod exercises;
 use tauri_plugin_opener::OpenerExt;
 mod audio;
 mod backup;
+mod clock;
 #[cfg(target_os = "ios")]
 mod documents;
 mod history;
@@ -21,7 +24,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Arc, Mutex,
     },
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, SystemTime},
 };
 #[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -38,15 +41,17 @@ struct Runtime {
     update_gate: update_gate::UpdateGate,
     audio: Audio,
     spotify: spotify::Link,
-    last: Instant,
+    /// iOS has the app off screen, where it cannot play cues.
+    background: bool,
+    last: Duration,
     wall: SystemTime,
     remainder: Duration,
 }
 impl Runtime {
     fn update(&mut self) {
-        let now = Instant::now();
+        let now = clock::now();
         let wall = SystemTime::now();
-        let delta = now.duration_since(self.last);
+        let delta = now.saturating_sub(self.last);
         let wall_delta = wall.duration_since(self.wall).unwrap_or_default();
         self.last = now;
         self.wall = wall;
@@ -54,10 +59,19 @@ impl Runtime {
         let millis = self.remainder.as_millis() as u64;
         self.remainder -= Duration::from_millis(millis);
         if let Some(session) = self.session.as_mut() {
-            let cue = session.advance(
-                millis,
-                delta > Duration::from_secs(2) || wall_delta > Duration::from_secs(2),
-            );
+            let gap = Duration::from_secs(2);
+            // iOS suspends every app that leaves the screen, so a gap there is ordinary use.
+            let cue = if cfg!(target_os = "ios") {
+                if delta > gap {
+                    session.catch_up(millis);
+                    None
+                } else {
+                    session.advance(millis, false)
+                }
+            } else {
+                session.advance(millis, delta > gap || wall_delta > gap)
+            }
+            .filter(|_| !self.background);
             if session.paused || session.cancelled {
                 self.audio.stop();
             }
@@ -131,7 +145,7 @@ fn start_workout(
     }
     let result = session.snapshot();
     rt.session = Some(session);
-    rt.last = Instant::now();
+    rt.last = clock::now();
     rt.wall = SystemTime::now();
     rt.remainder = Duration::ZERO;
     rt.sync_spotify();
@@ -179,7 +193,7 @@ fn restore_workout(
     rt.audio.stop();
     rt.audio.keep_awake(false)?;
     rt.session = Some(session);
-    rt.last = Instant::now();
+    rt.last = clock::now();
     rt.wall = SystemTime::now();
     rt.remainder = Duration::ZERO;
     rt.sync_spotify();
@@ -517,7 +531,13 @@ pub fn run() {
         exercises::read_personal_exercises,
         exercises::mutate_personal_exercises,
         templates::read_workout_templates,
-        templates::mutate_workout_templates
+        templates::mutate_workout_templates,
+        #[cfg(target_os = "ios")]
+        alerts::background_alerts,
+        #[cfg(target_os = "ios")]
+        alerts::set_background_alerts,
+        #[cfg(target_os = "ios")]
+        alerts::open_alert_settings
     ]);
     // iOS has no close button, menu bar or windows to minimize.
     #[cfg(desktop)]
@@ -592,11 +612,19 @@ pub fn run() {
                 update_gate: update_gate::UpdateGate::default(),
                 audio,
                 spotify: spotify::Link::new(spotify),
-                last: Instant::now(),
+                background: false,
+                last: clock::now(),
                 wall: SystemTime::now(),
                 remainder: Duration::ZERO,
             }));
             app.manage(runtime.clone());
+            #[cfg(target_os = "ios")]
+            {
+                app.manage(alerts::Preference::load(
+                    app.path().app_config_dir()?.join("alerts.json"),
+                ));
+                alerts::watch(app.handle().clone());
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(50));
