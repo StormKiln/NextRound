@@ -13,9 +13,13 @@ case "$APPSTORE_API_KEY_ID" in *[!A-Z0-9]*|'') echo 'Invalid API key ID' >&2; ex
 key="$keys/AuthKey_$APPSTORE_API_KEY_ID.p8"
 trap 'rm -f "$key"' EXIT
 printf '%s' "$APPSTORE_API_PRIVATE_KEY" > "$key"
-package="$(pwd)/testflight/NextRound.pkg"
+case "${TESTFLIGHT_PLATFORM:-macos}" in
+  macos) type=macos; package="$(pwd)/testflight/NextRound.pkg" ;;
+  ios) type=ios; package="$(pwd)/testflight/NextRound.ipa" ;;
+  *) echo 'TESTFLIGHT_PLATFORM must be macos or ios' >&2; exit 1 ;;
+esac
 cd "$TESTFLIGHT_DIR/upload"
-xcrun altool --validate-app --type macos --file "$package" \
+xcrun altool --validate-app --type "$type" --file "$package" \
   --apiKey "$APPSTORE_API_KEY_ID" --apiIssuer "$APPSTORE_API_ISSUER_ID"
-xcrun altool --upload-app --type macos --file "$package" \
+xcrun altool --upload-app --type "$type" --file "$package" \
   --apiKey "$APPSTORE_API_KEY_ID" --apiIssuer "$APPSTORE_API_ISSUER_ID"

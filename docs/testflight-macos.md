@@ -12,7 +12,7 @@ Sign in to [Apple Developer → Certificates, Identifiers & Profiles → Identif
 4. Leave optional services such as iCloud, Push Notifications, and Sign in with Apple disabled; the current offline EMOM app does not use them.
 5. Register the identifier. If it already exists under your team, reuse it.
 
-Keep this identifier for the future iOS platform as well if you want one cross-platform App Store Connect record; iOS is not part of the current release.
+The iPhone and iPad app uses the same identifier and App Store Connect record. See [TestFlight for iOS](testflight-ios.md).
 
 ## 2. Create the App Store Connect record
 

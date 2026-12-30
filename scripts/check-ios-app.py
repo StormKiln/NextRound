@@ -29,7 +29,25 @@ def problems(app):
     return found
 
 
+def signing_problems(app, metadata, entitlements):
+    """Compare a signed device build with the identity it was meant to have."""
+    info = plistlib.loads((Path(app) / 'Info.plist').read_bytes())
+    found = []
+    if info.get('CFBundleVersion') != metadata['build']:
+        found.append(f"CFBundleVersion is {info.get('CFBundleVersion')!r}, expected {metadata['build']!r}")
+    if entitlements.get('application-identifier') != metadata['appId']:
+        found.append('The app is signed for a different identifier')
+    if entitlements.get('get-task-allow'):
+        found.append('A store build must not allow debugging')
+    return found
+
+
 if __name__ == '__main__':
-    if errors := problems(sys.argv[1]):
+    errors = problems(sys.argv[1])
+    if len(sys.argv) == 3:
+        directory = Path(sys.argv[2])
+        errors += signing_problems(sys.argv[1], json.loads((directory / 'metadata.json').read_text()),
+                                   plistlib.loads((directory / 'signed-entitlements.plist').read_bytes()))
+    if errors:
         raise SystemExit('\n'.join(errors))
     print('iOS app metadata is correct.')

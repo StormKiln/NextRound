@@ -49,13 +49,24 @@ test('rejects Apple failure and mismatched marketing version, platform or build'
     build('INVALID'),
     build('FAILED'),
     build('VALID', '1.16.0'),
-    build('VALID', metadata.version, 'IOS'),
     {
       ...build(),
       data: [{ ...build().data[0], attributes: { version: '1.1.1', processingState: 'VALID' } }],
     },
   ])
     await assert.rejects(run(async () => payload));
+});
+test('keeps builds of the other platform apart even when their numbers coincide', async () => {
+  const mac = build('PROCESSING');
+  const ios = build('VALID', metadata.version, 'IOS');
+  ios.data[0].id = 'ios-build';
+  ios.data[0].relationships.preReleaseVersion.data.id = ios.included[0].id = 'ios-pre';
+  const both = { data: [...mac.data, ...ios.data], included: [...mac.included, ...ios.included] };
+  assert.equal(await run(async () => both), null);
+  assert.equal(await run(async () => ios), null);
+  const result = await run(async () => both, { metadata: { ...metadata, platform: 'IOS' } });
+  assert.equal(result.id, 'ios-build');
+  assert.throws(() => validateRequest({ ...metadata, platform: 'TV_OS' }, '10'));
 });
 test('rejects ambiguous build responses and missing identity relationships', async () => {
   await assert.rejects(run(async () => ({ ...build(), data: [...build().data, ...build().data] })));

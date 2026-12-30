@@ -18,6 +18,12 @@ Personal exercises are stored locally when you explicitly save them to your libr
 
 The exercise picker derives usage counts and exercise suggestions locally from retained saved results. A linked bundled or personal exercise counts once per saved workout or parent training session, regardless of repeated rounds, blocks or entries; untouched and skipped blocks do not contribute. Deleting a result removes its contribution. Custom or older entries without catalog identity are not attributed by name. Equipment preferences also filter eligible exercise choices locally and do not alter saved workout records. These suggestions do not send workout data to any external service and do not use an AI service.
 
+## iPhone and iPad
+
+The iPhone and iPad app, currently in development, follows this policy too: your workouts stay on that device and are not synchronized with a Mac. It has no GitHub updater and no Spotify control.
+
+**Workout notifications (optional, off by default):** When you turn on **Settings → General → Notify me of round changes**, your device asks for permission. NextRound then schedules notifications on the device itself when you leave a running workout. They contain round numbers and exercise names, can appear on the lock screen, and are not sent through any server. They are removed when you return.
+
 ## Files you export
 
 You can export workout/session prescriptions and collections as local JSON files. These sharing files exclude history, notes, performance records and preferences. A full backup includes those private records and preferences; backup files are not encrypted. CSV exports contain the selected result data, with private notes only when requested. NextRound writes files where you choose and does not upload them. A cloud-synced destination may upload files under that service’s settings. Restore replaces local data after confirmation and retains a local rollback copy of the previous dataset. Exported files and rollback copies remain until you remove them; deleting an in-app record does not erase existing copies.

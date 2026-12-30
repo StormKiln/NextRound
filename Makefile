@@ -106,12 +106,26 @@ setup-rust:
 	bash scripts/setup-rust.sh
 
 # iOS and iPadOS. The Xcode project is generated, so change its inputs rather than the project.
-.PHONY: ios-project build-ios-simulator test-ios
+.PHONY: ios-project build-ios-simulator build-ios-unsigned build-ios test-ios testflight-ios-package
 ios-project:
 	bash scripts/ios-project.sh
 
 build-ios-simulator: ios-project
 	CI=true $(PNPM) tauri ios build --debug --target aarch64-sim
 
+# Needs an existing project and signing material; testflight-ios-package prepares both.
+build-ios:
+	CI=true $(PNPM) tauri ios build --target aarch64 $(IOS_ARGS)
+
+# Proves the release build for devices compiles and is packaged correctly, without credentials.
+build-ios-unsigned:
+	$(MAKE) build-ios IOS_ARGS=--no-sign
+	rm -rf test-results/ios-device && mkdir -p test-results/ios-device
+	unzip -q apps/nextround/src-tauri/gen/apple/build/arm64/NextRound.ipa -d test-results/ios-device
+	python3 scripts/check-ios-app.py test-results/ios-device/Payload/NextRound.app
+
 test-ios:
 	bash scripts/test-ios.sh
+
+testflight-ios-package:
+	bash scripts/package-ios.sh

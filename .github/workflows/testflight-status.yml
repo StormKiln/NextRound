@@ -10,6 +10,11 @@ on:
         description: Exact uploaded build number from the TestFlight workflow
         required: true
         type: string
+      platform:
+        description: Platform of the uploaded build
+        default: MAC_OS
+        type: choice
+        options: [MAC_OS, IOS]
       wait_minutes:
         description: Maximum polling minutes (1–60)
         default: '10'
@@ -29,10 +34,11 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
-      - name: Check exact uploaded macOS build (read only)
+      - name: Check exact uploaded build (read only)
         env:
           TESTFLIGHT_VERSION: ${{ inputs.version }}
           TESTFLIGHT_BUILD: ${{ inputs.build }}
+          TESTFLIGHT_PLATFORM: ${{ inputs.platform }}
           TESTFLIGHT_BUNDLE: com.stormkiln.nextround
           TESTFLIGHT_WAIT_MINUTES: ${{ inputs.wait_minutes }}
           APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
