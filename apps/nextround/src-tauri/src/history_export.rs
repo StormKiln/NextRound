@@ -6,6 +6,7 @@ impl Drop for SaveGuard {
         SAVING.store(false, Ordering::Release);
     }
 }
+#[cfg(target_os = "macos")]
 extern "C" {
     fn nr_save_history_csv(
         bytes: *const u8,
@@ -27,6 +28,25 @@ pub async fn save_history_csv(app: tauri::AppHandle, csv: String) -> Result<bool
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .map_err(|_| "A CSV save dialog is already open.".to_string())?;
     let guard = SaveGuard;
+    #[cfg(target_os = "ios")]
+    return crate::documents::present(
+        app,
+        crate::documents::Request {
+            kind: crate::documents::Kind::Csv,
+            name: c"NextRound-workout-history.csv".into(),
+            contents: Some(csv),
+            limit: 0,
+            failure: "The CSV file could not be saved. Try another location.",
+        },
+        guard,
+    )
+    .await
+    .map(|saved| saved.is_some());
+    #[cfg(target_os = "macos")]
+    modal_save(app, csv, guard).await
+}
+#[cfg(target_os = "macos")]
+async fn modal_save(app: tauri::AppHandle, csv: String, guard: SaveGuard) -> Result<bool, String> {
     let (sender, receiver) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         let _guard = guard;

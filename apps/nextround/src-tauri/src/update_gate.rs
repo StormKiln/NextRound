@@ -8,6 +8,7 @@ impl UpdateGate {
         !self.busy || (self.restart_ready && code == Some(tauri::RESTART_EXIT_CODE))
     }
     #[cfg(any(feature = "direct-update", test))]
+    #[cfg_attr(mobile, allow(dead_code))]
     pub fn begin(&mut self, active: bool) -> Result<(), String> {
         if active {
             return Err("Finish or stop your workout before installing an update.".into());

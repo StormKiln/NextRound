@@ -14,6 +14,7 @@ import completeUrl from '../../sounds/complete.wav';
 import doneUrl from '../../sounds/done.wav';
 import restUrl from '../../sounds/rest.wav';
 import tockUrl from '../../sounds/tock.wav';
+import { ios } from './platform';
 
 let trainingContext = { active: false, awake: false, finalBlock: false, silent: false };
 let browserSession: SessionSnapshot | null = null;
@@ -157,7 +158,8 @@ export async function readWorkout(): Promise<SessionSnapshot | null> {
   return native ? invoke('read_workout') : browserSession ? { ...browserSession } : null;
 }
 export async function fullscreen(enabled: boolean) {
-  if (native) await getCurrentWindow().setFullscreen(enabled);
+  // iOS apps already fill their window, and its size belongs to the system.
+  if (native && !ios) await getCurrentWindow().setFullscreen(enabled);
 }
 
 export async function resolveResult() {

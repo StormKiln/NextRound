@@ -104,3 +104,14 @@ verify-updater:
 .PHONY: setup-rust
 setup-rust:
 	bash scripts/setup-rust.sh
+
+# iOS and iPadOS. The Xcode project is generated, so change its inputs rather than the project.
+.PHONY: ios-project build-ios-simulator test-ios
+ios-project:
+	bash scripts/ios-project.sh
+
+build-ios-simulator: ios-project
+	CI=true $(PNPM) tauri ios build --debug --target aarch64-sim
+
+test-ios:
+	bash scripts/test-ios.sh

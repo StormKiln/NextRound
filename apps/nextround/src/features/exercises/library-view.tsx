@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { metadataFor } from '@/data/equipment';
 import { exercises } from '@/data/exercises';
 import { matchesPhase, type Phase, phaseLabels, phasesFor } from '@/data/phases';
+import { deviceName } from '@/native/platform';
 import { matchesExercise } from '../setup/exercise-suggestions';
 import { ExerciseForm, newPersonal } from './exercise-form';
 import { personalQueryKey, useExerciseLibrary } from './library';
@@ -112,7 +113,8 @@ export function ExerciseLibrary({ onClose }: { onClose?: () => void }) {
   const content = (
     <>
       <p className="muted">
-        Your movements, saved on this Mac. Editing or archiving preserves existing workout copies.
+        Your movements, saved on this {deviceName}. Editing or archiving preserves existing workout
+        copies.
       </p>
       <div className="dialog-actions">
         <Button

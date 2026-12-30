@@ -9,6 +9,7 @@ use std::{
 };
 use tauri::State;
 
+#[cfg(target_os = "macos")]
 extern "C" {
     fn nr_spotify_installed() -> i32;
     fn nr_spotify_running() -> i32;
@@ -17,6 +18,29 @@ extern "C" {
     fn nr_spotify_now_playing(out: *mut *mut c_char) -> i32;
     fn nr_spotify_free(value: *mut c_char);
 }
+/// iOS apps can't send Apple Events, so the desktop integration always reports Spotify as missing there.
+#[cfg(target_os = "ios")]
+mod unavailable {
+    use super::{c_char, NOT_RUNNING};
+    pub unsafe fn nr_spotify_installed() -> i32 {
+        0
+    }
+    pub unsafe fn nr_spotify_running() -> i32 {
+        0
+    }
+    pub unsafe fn nr_spotify_permission(_ask: i32) -> i32 {
+        NOT_RUNNING
+    }
+    pub unsafe fn nr_spotify_command(_play: i32) -> i32 {
+        NOT_RUNNING
+    }
+    pub unsafe fn nr_spotify_now_playing(_out: *mut *mut c_char) -> i32 {
+        NOT_RUNNING
+    }
+    pub unsafe fn nr_spotify_free(_value: *mut c_char) {}
+}
+#[cfg(target_os = "ios")]
+use unavailable::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {

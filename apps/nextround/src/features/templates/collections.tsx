@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { deviceName } from '@/native/platform';
 import { type CollectionErrorCode, collectionFailure } from './collection-errors';
 import {
   memberships,
@@ -104,8 +105,8 @@ export function CollectionDialog({
     >
       <div className="template-preview-body collection-body" aria-busy={busy}>
         <p>
-          Collections stay on this Mac. A workout can belong to several collections. Removing a
-          collection never deletes its workouts.
+          Collections stay on this {deviceName}. A workout can belong to several collections.
+          Removing a collection never deletes its workouts.
         </p>
         {error && (
           <div>
