@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Install the simulator build on an iPhone and an iPad and run the UI tests on both.
 set -euo pipefail
+# macOS has no `timeout`. A stuck simulator must fail here, while the job can still report it.
+limit() {
+  local seconds=$1 code=0
+  shift
+  perl -e 'alarm shift; exec @ARGV or die "$!\n"' "$seconds" "$@" || code=$?
+  [ "$code" -ne 142 ] || echo "error: stopped after $seconds seconds: $1 $2 $3" >&2
+  return "$code"
+}
 app="$PWD/apps/nextround/src-tauri/gen/apple/build/arm64-sim/NextRound.app"
 [ -d "$app" ] || { echo "Run make build-ios-simulator first: $app is missing." >&2; exit 1; }
 python3 scripts/check-ios-app.py "$app"
 results="$PWD/test-results/ios"
 rm -rf "$results" && mkdir -p "$results"
 xcodegen generate --quiet --spec tests/ios/project.yml
-xcodebuild build-for-testing -quiet -project tests/ios/NextRoundUITests.xcodeproj \
+limit 600 xcodebuild build-for-testing -quiet -project tests/ios/NextRoundUITests.xcodeproj \
   -scheme NextRoundUITests -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$results/build"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -17,21 +25,26 @@ for choice in 'iPhone newest' 'iPad oldest'; do
   read -r family age <<< "$choice"
   device=$(xcrun simctl list devices available --json | python3 scripts/ios-simulator.py "$family" "$age" "$sdk")
   echo "::group::$family simulator $device ($age iOS up to $sdk)"
-  xcrun simctl bootstatus "$device" -b
+  if ! limit 420 xcrun simctl bootstatus "$device" -b; then
+    status=1
+    limit 60 xcrun simctl shutdown "$device" || true
+    echo '::endgroup::'
+    continue
+  fi
   # A reinstall forgets earlier permission answers and saved data.
-  xcrun simctl uninstall "$device" com.stormkiln.nextround || true
-  xcrun simctl install "$device" "$app"
+  limit 60 xcrun simctl uninstall "$device" com.stormkiln.nextround || true
+  limit 180 xcrun simctl install "$device" "$app" || status=1
   # Streamed because the simulator discards these messages within minutes.
   xcrun simctl spawn "$device" log stream --style compact --level debug \
     --predicate 'subsystem == "com.stormkiln.nextround" OR
       (subsystem CONTAINS[c] "usernotifications" AND (process == "SpringBoard" OR eventMessage CONTAINS "com.stormkiln.nextround"))' \
     > "$results/$family.log" &
   stream=$!
-  xcodebuild test-without-building -project tests/ios/NextRoundUITests.xcodeproj \
+  limit 960 xcodebuild test-without-building -project tests/ios/NextRoundUITests.xcodeproj \
     -scheme NextRoundUITests -destination "id=$device" -derivedDataPath "$results/build" \
     -resultBundlePath "$results/$family.xcresult" || status=1
   kill "$stream" || true
-  xcrun xcresulttool export attachments --path "$results/$family.xcresult" \
+  limit 180 xcrun xcresulttool export attachments --path "$results/$family.xcresult" \
     --output-path "$results/$family" || true
   if [ "$status" -ne 0 ]; then
     head -300 "$results/$family.log" | cut -c1-400 || true
@@ -43,7 +56,7 @@ for choice in 'iPhone newest' 'iPad oldest'; do
       echo "end screenshot"
     done || true
   fi
-  xcrun simctl shutdown "$device" || true
+  limit 60 xcrun simctl shutdown "$device" || true
   echo '::endgroup::'
 done
 rm -rf "$results/build"
