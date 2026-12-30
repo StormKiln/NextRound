@@ -1,6 +1,9 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
+#include <os/log.h>
 #include <time.h>
+
+static os_log_t alerts_log(void) { return os_log_create("com.stormkiln.nextround", "alerts"); }
 
 // Unlike CLOCK_UPTIME_RAW, this keeps counting while the device sleeps.
 unsigned long long nr_clock_nanoseconds(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW); }
@@ -66,17 +69,17 @@ void nr_alerts_schedule(const char *json) {
 // Calls `done` exactly once, on an arbitrary queue. Asking again after an answer shows no prompt.
 void nr_alerts_permission(int ask, void (*done)(void *context, int allowed), void *context) {
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-    NSLog(@"Notification permission: %@", ask ? @"asking" : @"checking");
+    os_log(alerts_log(), "Permission: %{public}s", ask ? "asking" : "checking");
     if (ask) {
         [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
                               completionHandler:^(BOOL granted, NSError *error) {
-                                  NSLog(@"Notification permission: granted=%d error=%@", granted, error);
+                                  os_log(alerts_log(), "Permission: granted=%d error=%{public}@", granted, error);
                                   done(context, granted ? 1 : 0);
                               }];
         return;
     }
     [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        NSLog(@"Notification permission: status=%ld", (long)settings.authorizationStatus);
+        os_log(alerts_log(), "Permission: status=%ld", (long)settings.authorizationStatus);
         done(context, settings.authorizationStatus == UNAuthorizationStatusAuthorized ? 1 : 0);
     }];
 }

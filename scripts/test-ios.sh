@@ -18,20 +18,22 @@ for family in iPhone iPad; do
   # A reinstall forgets earlier permission answers and saved data.
   xcrun simctl uninstall "$device" com.stormkiln.nextround || true
   xcrun simctl install "$device" "$app"
+  # Streamed because the simulator discards these messages within minutes.
+  xcrun simctl spawn "$device" log stream --style compact --level debug \
+    --predicate 'subsystem == "com.stormkiln.nextround" OR
+      (subsystem CONTAINS[c] "usernotifications" AND eventMessage CONTAINS "com.stormkiln.nextround")' \
+    > "$results/$family.log" &
+  stream=$!
   xcodebuild test-without-building -project tests/ios/NextRoundUITests.xcodeproj \
     -scheme NextRoundUITests -destination "id=$device" -derivedDataPath "$results/build" \
     -resultBundlePath "$results/$family.xcresult" || status=1
+  kill "$stream" || true
   xcrun xcresulttool export attachments --path "$results/$family.xcresult" \
     --output-path "$results/$family" || true
   if [ "$status" -ne 0 ]; then
-    xcrun simctl spawn "$device" log show --last 10m --style compact \
-      --predicate '(process == "NextRound" AND subsystem == "") OR
-        (subsystem CONTAINS[c] "usernotifications" AND eventMessage CONTAINS "com.stormkiln.nextround")' \
-      > "$results/$family.log" || true
     head -200 "$results/$family.log" | cut -c1-400 || true
-    # Artifacts are not always reachable, so put a small copy of the failing screen in the log.
-    find "$results/$family" -type f ! -name '*.*' -size +0 | while read -r shot; do
-      file --brief --mime-type "$shot" | grep -q '^image/' || continue
+    # Artifacts are not always reachable, so put small copies of the screens in the log.
+    find "$results/$family" -type f -name '*.png' | while read -r shot; do
       sips -Z 640 -s format jpeg -s formatOptions 40 "$shot" --out "$results/shot.jpg" > /dev/null || continue
       echo "screenshot $(basename "$shot")"
       base64 -i "$results/shot.jpg" | fold -w 200

@@ -3,12 +3,9 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { native } from '@/native/adapter';
 
-interface Status {
-  enabled: boolean;
-  allowed: boolean;
-}
 export function BackgroundAlerts() {
-  const [status, setStatus] = useState<Status | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [refused, setRefused] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,13 +14,17 @@ export function BackgroundAlerts() {
     let disposed = false;
     const read = () => {
       if (document.visibilityState === 'hidden') return;
-      void invoke<Status>('background_alerts')
+      const failed = (error: unknown) => !disposed && setError(String(error));
+      void invoke<boolean>('background_alerts')
+        .then((value) => !disposed && setEnabled(value))
+        .catch(failed);
+      void invoke<boolean>('background_alerts_allowed')
         .then((value) => {
           if (disposed) return;
-          setStatus(value);
-          if (value.allowed) setRefused(false);
+          setAllowed(value);
+          if (value) setRefused(false);
         })
-        .catch((error) => !disposed && setError(String(error)));
+        .catch(failed);
     };
     read();
     // Permission may have changed in the Settings app.
@@ -33,7 +34,7 @@ export function BackgroundAlerts() {
       document.removeEventListener('visibilitychange', read);
     };
   }, []);
-  const blocked = refused || (status?.enabled && !status.allowed);
+  const blocked = refused || (enabled && allowed === false);
   return (
     <>
       <h3>When NextRound is in the background</h3>
@@ -46,16 +47,17 @@ export function BackgroundAlerts() {
           Notify me of round changes
           <input
             type="checkbox"
-            checked={status?.enabled ?? false}
-            disabled={!status || saving}
+            checked={enabled ?? false}
+            disabled={enabled === null || saving}
             onChange={async (event) => {
-              const enabled = event.target.checked;
+              const wanted = event.target.checked;
               setSaving(true);
               setError(null);
               try {
-                const next = await invoke<Status>('set_background_alerts', { enabled });
-                setStatus(next);
-                setRefused(enabled && !next.allowed);
+                const next = await invoke<boolean>('set_background_alerts', { enabled: wanted });
+                setEnabled(next);
+                if (next) setAllowed(true);
+                setRefused(wanted && !next);
               } catch (error) {
                 setError(String(error));
               } finally {

@@ -199,30 +199,24 @@ mod device {
             .map_err(|e| e.to_string())
     }
 
-    #[derive(serde::Serialize)]
-    pub struct Status {
-        enabled: bool,
-        allowed: bool,
-    }
     #[tauri::command]
-    pub async fn background_alerts(preference: State<'_, Preference>) -> Result<Status, String> {
-        Ok(Status {
-            enabled: preference.enabled(),
-            allowed: permission(false).await?,
-        })
+    pub fn background_alerts(preference: State<'_, Preference>) -> bool {
+        preference.enabled()
     }
-    /// Asks for permission the first time alerts are turned on; iOS remembers the answer.
+    /// Separate from the setting because iOS can take a while to answer.
+    #[tauri::command]
+    pub async fn background_alerts_allowed() -> Result<bool, String> {
+        permission(false).await
+    }
+    /// Returns whether alerts are now on. Asks for permission the first time; iOS remembers the answer.
     #[tauri::command]
     pub async fn set_background_alerts(
         enabled: bool,
         preference: State<'_, Preference>,
-    ) -> Result<Status, String> {
-        let allowed = permission(enabled).await?;
-        preference.save(enabled && allowed)?;
-        Ok(Status {
-            enabled: enabled && allowed,
-            allowed,
-        })
+    ) -> Result<bool, String> {
+        let enabled = enabled && permission(true).await?;
+        preference.save(enabled)?;
+        Ok(enabled)
     }
     #[tauri::command]
     pub fn open_alert_settings() {

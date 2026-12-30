@@ -535,6 +535,8 @@ pub fn run() {
         #[cfg(target_os = "ios")]
         alerts::background_alerts,
         #[cfg(target_os = "ios")]
+        alerts::background_alerts_allowed,
+        #[cfg(target_os = "ios")]
         alerts::set_background_alerts,
         #[cfg(target_os = "ios")]
         alerts::open_alert_settings

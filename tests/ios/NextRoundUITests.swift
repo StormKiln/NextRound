@@ -64,16 +64,13 @@ final class NextRoundUITests: XCTestCase {
 
     func testKeepsTimeAndAlertsInTheBackground() {
         press("Settings")
-        // The switch is disabled until iOS reports the current permission, and ignores taps until then.
-        let ready = expectation(for: NSPredicate(format: "isEnabled == true"),
-                                evaluatedWith: button("Notify me of round changes"))
-        wait(for: [ready], timeout: 30)
         press("Notify me of round changes")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Allow")).firstMatch
-        XCTAssertTrue(allow.waitForExistence(timeout: 20),
-                      "iOS did not ask for permission.\n\(app.debugDescription)\n\(springboard.debugDescription)")
+        let asked = allow.waitForExistence(timeout: 120)
         capture("alert-permission")
+        XCTAssertTrue(asked,
+                      "iOS did not ask for permission.\n\(app.debugDescription)\n\(springboard.debugDescription)")
         allow.tap()
         press("Close Settings")
 
