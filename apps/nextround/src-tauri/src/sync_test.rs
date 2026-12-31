@@ -131,6 +131,15 @@ fn everything_people_create_reaches_another_device_and_device_state_does_not() {
     );
     data["history"]["results"] = json!([result("r1", 1000, "Felt good")]);
     data["training"]["actuals"]["r1"] = json!([{"exerciseId":"squat","occurrence":0,"reps":12}]);
+    let session = json!({"id":"s1","name":"Saturday","favourite":true,"collections":["Mornings"],
+        "blocks":[{"id":"b1","name":"Main","config":config(),"restSeconds":30,"advance":"automatic"}]});
+    data["training"]["sessions"] = json!([session]);
+    data["training"]["results"] = json!([{"id":"t1","session":session,"completedAt":2000,"note":"Together",
+        "blocks":[{"blockId":"b1","status":"complete","elapsedMs":60000,"checkedIds":["squat"],
+            "completedMovements":0,"partialValue":0,
+            "actuals":[{"exerciseId":"squat","occurrence":0,"reps":12,"load":20.5,"loadUnit":"kg"}]}]}]);
+    data["personal"]["exercises"] = json!([{"id":"personal:a","name":"My squat","description":"Deep",
+        "category":"Squats","equipment":[],"targetAreas":["legs"],"supportedUnits":["reps"],"archived":true}]);
     data["training"]["recovery"] = json!({"id":"on this device"});
     data["preferences"][FAVOURITES] =
         json!(json!({"version":1,"ids":["squat","plank"]}).to_string());
@@ -143,6 +152,9 @@ fn everything_people_create_reaches_another_device_and_device_state_does_not() {
     assert_eq!(b.workouts(), ["One", "Two"]);
     assert_eq!(b.data["history"], data["history"]);
     assert_eq!(b.data["training"]["actuals"], data["training"]["actuals"]);
+    assert_eq!(b.data["training"]["sessions"], data["training"]["sessions"]);
+    assert_eq!(b.data["training"]["results"], data["training"]["results"]);
+    assert_eq!(b.data["personal"], data["personal"]);
     assert_eq!(b.data["training"]["recovery"], Value::Null);
     assert_eq!(b.data["preferences"].as_object().unwrap().len(), 2);
 }
