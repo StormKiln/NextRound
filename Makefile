@@ -1,9 +1,9 @@
-PNPM := npm exec --offline --yes --package=pnpm@12.8.1 -- pnpm
+PNPM := npm exec --offline --yes --package=pnpm@12.31.0 -- pnpm
 NATIVE := apps/nextround/src-tauri/Cargo.toml
 .PHONY: icons check-repo install dev dev-web lint format typecheck test test-native test-e2e build build-macos check
 
 install:
-	npm exec --yes --package=pnpm@12.8.1 -- pnpm install --frozen-lockfile
+	npm exec --yes --package=pnpm@12.31.0 -- pnpm install --frozen-lockfile
 
 dev:
 	$(PNPM) tauri dev

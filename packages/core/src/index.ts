@@ -95,12 +95,7 @@ export type ForTimeConfig = {
 };
 export type ForTimeOutcome = 'finished' | 'timeCapReached';
 export type WorkoutConfig =
-  | LadderConfig
-  | ForTimeConfig
-  | EmomConfig
-  | CountdownConfig
-  | IntervalsConfig
-  | AmrapConfig;
+  LadderConfig | ForTimeConfig | EmomConfig | CountdownConfig | IntervalsConfig | AmrapConfig;
 export function durationSeconds(config: WorkoutConfig): number {
   return config.type === 'forTime' || config.type === 'ladder'
     ? (config.timeCapSeconds ?? Infinity)

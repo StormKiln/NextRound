@@ -2,8 +2,8 @@
 # Retry transient runner/network failures without changing the pinned toolchain.
 set -uo pipefail
 for attempt in 1 2 3; do
-  echo "Installing Rust 1.98.1 (attempt ${attempt}/3)" >&2
-  if rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy; then
+  echo "Installing Rust 1.101.0 (attempt ${attempt}/3)" >&2
+  if rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy; then
     exit 0
   else
     status=$?

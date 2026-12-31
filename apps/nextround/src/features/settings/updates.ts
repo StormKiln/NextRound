@@ -7,13 +7,7 @@ import { type Preferences, readPreferences, savePreferences } from './preference
 
 type Available = { version: string; notes: string | null };
 type Status =
-  | 'idle'
-  | 'checking'
-  | 'available'
-  | 'current'
-  | 'downloading'
-  | 'installing'
-  | 'error';
+  'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'installing' | 'error';
 type State = {
   channel: 'loading' | 'direct' | 'app-store' | 'browser';
   status: Status;
