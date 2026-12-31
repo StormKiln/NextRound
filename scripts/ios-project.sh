@@ -17,3 +17,7 @@ cp "$native/ios/LaunchScreen.storyboard" "$project/LaunchScreen.storyboard"
 cp "$native/ios/PrivacyInfo.xcprivacy" "$project/Sources/PrivacyInfo.xcprivacy"
 # The privacy manifest was added after the project was generated, so generate it once more.
 xcodegen generate --quiet --spec "$project/project.yml"
+# Generating the project empties the entitlements, so a build with iCloud adds them last.
+if [ -n "${NEXTROUND_IOS_ENTITLEMENTS:-}" ]; then
+  cp "$NEXTROUND_IOS_ENTITLEMENTS" "$project/nextround_iOS/nextround_iOS.entitlements"
+fi

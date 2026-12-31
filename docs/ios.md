@@ -1,6 +1,6 @@
 # NextRound on iPhone and iPad
 
-One universal app covers iPhone and iPad. It shares the interface, workout engine and storage format with the macOS app and requires iOS 27 or iPadOS 27. Data stays on the device; nothing is synchronized with a Mac.
+One universal app covers iPhone and iPad. It shares the interface, workout engine and storage format with the macOS app and requires iOS 27 or iPadOS 27. Data is stored on the device and synchronized with a person's other devices through [iCloud](icloud.md).
 
 ## Build and test
 

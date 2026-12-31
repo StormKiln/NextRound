@@ -3,7 +3,7 @@ import { commitLibrary } from '../backup/repository';
 import { importedConfig } from '../templates/portable';
 import type { PortableCollection } from '../templates/portable-collection';
 import { parseTemplateDocument, readTemplates } from '../templates/repository';
-import { parseTrainingDocument } from './model';
+import { assertSessionLimit, parseTrainingDocument } from './model';
 import { independentSession } from './portable';
 import { readTraining } from './repository';
 export async function importMixedCollection(
@@ -41,6 +41,11 @@ export async function importMixedCollection(
       collections: [collectionId],
     })),
   );
+  assertSessionLimit(training, nextS);
+  if (nextT.templates.length > 100 || nextT.collections.length > 100)
+    throw new Error(
+      'The library limit is 100 workouts and 100 collections. Free space before importing.',
+    );
   await commitLibrary(
     { templates, training },
     { templates: parseTemplateDocument(nextT), training: parseTrainingDocument(nextS) },

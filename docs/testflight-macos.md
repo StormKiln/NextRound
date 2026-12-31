@@ -9,7 +9,7 @@ Sign in to [Apple Developer → Certificates, Identifiers & Profiles → Identif
 1. Choose **+ → App IDs → App**.
 2. Description: **NextRound**.
 3. Bundle ID: **Explicit**, `com.stormkiln.nextround`. This must exactly match `apps/nextround/src-tauri/tauri.conf.json`.
-4. Leave optional services such as iCloud, Push Notifications, and Sign in with Apple disabled; the current offline EMOM app does not use them.
+4. Enable **iCloud** and **Push Notifications** as described in the [iCloud setup](icloud.md#set-up-apples-side). Leave other services disabled.
 5. Register the identifier. If it already exists under your team, reuse it.
 
 The iPhone and iPad app uses the same identifier and App Store Connect record. See [TestFlight for iOS](testflight-ios.md).

@@ -91,6 +91,7 @@ jobs:
           CI: 'true'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          MACOS_DEVELOPER_ID_PROFILE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_PROFILE_BASE64 }}
           PACKAGING_TOOLING_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -98,7 +99,7 @@ jobs:
           # reviewed packaging tools from the workflow's main-branch revision.
           tooling_dir="$RUNNER_TEMP/nextround-packaging"
           mkdir -p "$tooling_dir"
-          for file in package-release.sh staple.py; do
+          for file in package-release.sh staple.py cloud_signing.py; do
             git show "$PACKAGING_TOOLING_COMMIT:scripts/$file" > "$tooling_dir/$file"
           done
           echo "Packaging tooling commit: $PACKAGING_TOOLING_COMMIT"

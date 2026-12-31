@@ -29,13 +29,28 @@ sign_dir=$(mktemp -d "${TMPDIR:-/tmp}/nextround-signing.XXXXXX")
 stage=''
 trap 'rm -rf "$sign_dir"; if [ -n "$stage" ]; then rm -rf "$stage"; fi' EXIT
 sign_config="$sign_dir/signing.json"
-python3 -c 'import json,os,sys; json.dump({"bundle":{"macOS":{"signingIdentity":os.environ["APPLE_SIGNING_IDENTITY"]}}},open(sys.argv[1],"w"))' "$sign_config"
+if [ -n "${MACOS_DEVELOPER_ID_PROFILE_BASE64:-}" ]; then
+  # Without this profile the download still works, but iCloud sync is unavailable in it.
+  printf '%s' "$MACOS_DEVELOPER_ID_PROFILE_BASE64" | base64 --decode > "$sign_dir/embedded.provisionprofile"
+  security find-certificate -c "$APPLE_SIGNING_IDENTITY" -p | /usr/bin/openssl x509 -outform DER > "$sign_dir/certificate.der"
+fi
+python3 "$script_dir/cloud_signing.py" direct "$sign_dir"
 printf '%s\n' 'Release stage: Build and sign application'
 make build-app NEXTROUND_CONFIG_PATH="$sign_config"
 app=apps/nextround/src-tauri/target/release/bundle/macos/NextRound.app
 codesign --verify --deep --strict "$app"
 # Authority entries are only included at verbosity 2 or greater.
 codesign -dvv "$app" 2>&1 | grep -F -- "Authority=$APPLE_SIGNING_IDENTITY" >/dev/null
+codesign -d --entitlements :- "$app" > "$sign_dir/signed-entitlements.plist"
+python3 "$script_dir/cloud_signing.py" check "$sign_dir" "$app"
+if [ -f "$sign_dir/embedded.provisionprofile" ]; then
+  # macOS kills an app whose entitlements do not match its profile, which no signature check reports.
+  "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" & launched=$!
+  sleep 5
+  kill "$launched" 2>/dev/null || true
+  launch_status=0; wait "$launched" || launch_status=$?
+  [ "$launch_status" -ne 137 ] || { echo 'macOS refuses to start the signed app; check the Developer ID profile.' >&2; exit 1; }
+fi
 mkdir -p release
 if [ -e release/SHA256SUMS ]; then
   echo "Move the previous release/ output aside before packaging again." >&2; exit 1

@@ -34,6 +34,8 @@ import { Home } from '@/features/home/home';
 import { scheduleAutomaticUpdates } from '@/features/settings/automatic-updates';
 import { Settings } from '@/features/settings/settings';
 import { useUpdates } from '@/features/settings/updates';
+import { SyncNotice } from '@/features/sync/notice';
+import { startSync } from '@/features/sync/sync';
 import { WorkoutRoute } from '@/features/workout/bookend-runner';
 import { Completion } from '@/features/workout/runner';
 import { native } from '@/native/adapter';
@@ -94,6 +96,7 @@ function Shell() {
   useEffect(() => {
     void useUpdates.getState().initialize();
   }, []);
+  useEffect(() => startSync(queryClient), []);
   useEffect(() => {
     if (updates.channel !== 'direct' || !updates.preferences.automatic) return;
     const check = () => void useUpdates.getState().check(true);
@@ -244,6 +247,7 @@ function Shell() {
             </Button>
           </aside>
         )}
+      {!settings && !active && !ownership.owned && !pendingResult && !close && <SyncNotice />}
       {settings && <Settings initialSection={settings} onClose={() => setSettings(null)} />}
       {resultBlocker.status === 'blocked' && (
         <Dialog

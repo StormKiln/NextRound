@@ -118,11 +118,16 @@ build-ios:
 	CI=true $(PNPM) tauri ios build --target aarch64 $(IOS_ARGS)
 
 # Proves the release build for devices compiles and is packaged correctly, without credentials.
-build-ios-unsigned: ios-project
-	$(MAKE) build-ios IOS_ARGS=--no-sign
+# It carries sample iCloud settings, to prove that the ones for a signed build would arrive.
+build-ios-unsigned:
+	rm -rf test-results/ios-cloud && python3 scripts/cloud_signing.py sample test-results/ios-cloud
+	NEXTROUND_IOS_ENTITLEMENTS=test-results/ios-cloud/entitlements.plist $(MAKE) ios-project
+	$(MAKE) build-ios IOS_ARGS="--no-sign --config $(CURDIR)/test-results/ios-cloud/tauri.json"
+	cmp test-results/ios-cloud/entitlements.plist apps/nextround/src-tauri/gen/apple/nextround_iOS/nextround_iOS.entitlements
 	rm -rf test-results/ios-device && mkdir -p test-results/ios-device
 	unzip -q apps/nextround/src-tauri/gen/apple/build/arm64/NextRound.ipa -d test-results/ios-device
 	python3 scripts/check-ios-app.py test-results/ios-device/Payload/NextRound.app
+	plutil -extract NextRoundCloudContainer raw test-results/ios-device/Payload/NextRound.app/Info.plist
 
 test-ios:
 	bash scripts/test-ios.sh

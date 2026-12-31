@@ -111,7 +111,7 @@ it('validates IDs, taxonomy, compatible targets and cap including archived', () 
     expect(() =>
       parsePersonalDocument({ version: 1, exercises: [{ ...entry, ...patch }] }),
     ).toThrow();
-  const items = Array.from({ length: 501 }, (_, i) => ({
+  const items = Array.from({ length: 5001 }, (_, i) => ({
     ...entry,
     id: `personal:${i}`,
     archived: true,

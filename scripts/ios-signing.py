@@ -26,10 +26,16 @@ def main():
     profile = plistlib.loads(testflight.output('security', 'cms', '-D', '-i', str(directory / 'profile.mobileprovision')))
     app_id = testflight.validate_profile(profile, certificate, team, config['identifier'], 'iOS')
     build = testflight.build_number(int(os.environ['GITHUB_RUN_NUMBER']), int(os.environ['GITHUB_RUN_ATTEMPT']))
-    (directory / 'tauri.ios-store.json').write_text(json.dumps({'bundle': {'iOS': {'bundleVersion': build, 'developmentTeam': team}}}))
+    cloud = testflight.cloud_signing.entitlements(profile)
+    ios = {'bundleVersion': build, 'developmentTeam': team}
+    if cloud:
+        (directory / 'ios-entitlements.plist').write_bytes(plistlib.dumps(cloud))
+        ios['infoPlist'] = testflight.cloud_signing.write_info(directory / 'Info.cloud.plist')
+    (directory / 'tauri.ios-store.json').write_text(json.dumps({'bundle': {'iOS': ios}}))
     (directory / 'metadata.json').write_text(json.dumps({
         'version': config['version'], 'build': build, 'bundle': config['identifier'], 'team': team,
-        'platform': 'IOS', 'appId': app_id}))
+        'platform': 'IOS', 'appId': app_id, 'cloud': cloud}))
+    testflight.cloud_signing.report(cloud, 'iPhone and iPad')
     print(f'Validated iOS signing material for {config["identifier"]}, build {build}')
 
 

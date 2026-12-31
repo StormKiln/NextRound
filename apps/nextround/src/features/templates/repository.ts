@@ -34,6 +34,8 @@ export type TemplateMutation =
   | { action: 'delete'; id: string; expected: WorkoutTemplate };
 export type TemplateStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const TEMPLATE_STORAGE_KEY = 'nextround.workout-templates.v1';
+// New items stop at 100. Libraries combined by iCloud sync can hold more, and stay readable.
+const storedLimit = 1000;
 const invalid = 'Saved workouts could not be read. Existing data has been preserved.';
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -128,7 +130,8 @@ export function parseTemplateDocument(value: unknown): TemplateDocument {
   );
   if (value.version !== 1 && value.version !== 2)
     throw new Error('This saved workout version is unsupported. Existing data has been preserved.');
-  if (!Array.isArray(value.templates) || value.templates.length > 100) throw new Error(invalid);
+  if (!Array.isArray(value.templates) || value.templates.length > storedLimit)
+    throw new Error(invalid);
   const ids = new Set<string>();
   const templates = value.templates.map((entry) => {
     if (
@@ -151,7 +154,8 @@ export function parseTemplateDocument(value: unknown): TemplateDocument {
     };
   });
   const rawCollections = value.version === 1 ? [] : value.collections;
-  if (!Array.isArray(rawCollections) || rawCollections.length > 100) throw new Error(invalid);
+  if (!Array.isArray(rawCollections) || rawCollections.length > storedLimit)
+    throw new Error(invalid);
   const collectionIds = new Set<string>(),
     names = new Set<string>();
   const collections = rawCollections.map((c) => {

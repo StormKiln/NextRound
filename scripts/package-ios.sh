@@ -18,6 +18,7 @@ printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$TESTFLIGHT_
 rm -f "$TESTFLIGHT_DIR/app.p12"
 python3 scripts/ios-signing.py
 umask 022
+[ ! -f "$TESTFLIGHT_DIR/ios-entitlements.plist" ] || export NEXTROUND_IOS_ENTITLEMENTS="$TESTFLIGHT_DIR/ios-entitlements.plist"
 make ios-project
 # The Tauri CLI signs from a temporary keychain that it creates from these variables and then deletes.
 IOS_CERTIFICATE="$IOS_DIST_CERT_P12_BASE64" IOS_CERTIFICATE_PASSWORD="$IOS_DIST_CERT_PASSWORD" \

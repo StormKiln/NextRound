@@ -14,7 +14,7 @@ iOS apps are signed with an **Apple Distribution** certificate. If the certifica
 
 ## 3. Create the provisioning profile
 
-In [Apple Developer → Profiles](https://developer.apple.com/account/resources/profiles/list), choose **+ → Distribution → App Store Connect** for iOS, select the NextRound App ID and the certificate from step 2, and download the `.mobileprovision` file. No extra capabilities are needed: round alerts are local notifications, not push notifications.
+In [Apple Developer → Profiles](https://developer.apple.com/account/resources/profiles/list), choose **+ → Distribution → App Store Connect** for iOS, select the NextRound App ID and the certificate from step 2, and download the `.mobileprovision` file. For iCloud sync, complete the [iCloud setup](icloud.md#set-up-apples-side) first: a profile only includes the capabilities that the App ID has when the profile is created. Without them the build still works, with sync unavailable.
 
 ## 4. Add the secrets
 
@@ -41,4 +41,4 @@ To check a build that Apple is still processing, run **TestFlight processing sta
 
 ## 6. Test on devices
 
-Add the build to an internal group under **NextRound → TestFlight → iOS**, then install it on an iPhone and an iPad running iOS or iPadOS 27. Work through the [behavior table](ios.md) with the screen locked, the silent switch on, headphones connected and during a phone call. Simulators cannot verify those.
+Add the build to an internal group under **NextRound → TestFlight → iOS**, then install it on an iPhone and an iPad running iOS or iPadOS 27. Work through the [behavior table](ios.md) with the screen locked, the silent switch on, headphones connected and during a phone call. Simulators cannot verify those. For sync, also follow the [device checks](icloud.md#check-on-real-devices).

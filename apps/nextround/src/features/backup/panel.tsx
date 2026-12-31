@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { Button } from '@/components/ui/button';
 import { JsonPicker, saveJson } from '../sessions/files';
+import { useSyncing } from '../sync/sync';
 import { useRestoreGate } from './gate';
 import { type Backup, parseBackup } from './model';
 import { exportBackup, recoverRestore, restoreBackup, rollbackBackup } from './repository';
@@ -10,6 +11,7 @@ export function BackupPanel() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const syncing = useSyncing();
   return (
     <section className="actual-editor">
       <h3>Backup and restore</h3>
@@ -109,6 +111,13 @@ export function BackupPanel() {
               This replaces the supported local dataset, including newer results and notes. A
               rollback copy is kept. NextRound reloads after the restore.
             </p>
+            {syncing && (
+              <p>
+                iCloud sync is on, so this also replaces the data on your other devices. Anything
+                that is not in this backup is deleted there too. To restore only this device, turn
+                off iCloud sync first.
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
             <div className="dialog-actions">
               <Button variant="ghost" disabled={busy} onClick={() => setPreview(null)}>

@@ -45,7 +45,7 @@ function list(v: unknown, allowed: readonly string[], required = false) {
 export function parsePersonalDocument(value: unknown): PersonalDocument {
   if (!record(value)) throw Error(invalid);
   keys(value, ['version', 'exercises']);
-  if (value.version !== 1 || !Array.isArray(value.exercises) || value.exercises.length > 500)
+  if (value.version !== 1 || !Array.isArray(value.exercises) || value.exercises.length > 5000)
     throw Error(invalid);
   const ids = new Set<string>();
   for (const e of value.exercises) {

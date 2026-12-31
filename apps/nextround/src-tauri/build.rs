@@ -7,9 +7,11 @@ fn main() {
                 "native/ios/alerts.m",
                 "native/ios/documents.m",
                 "native/ios/media.m",
+                "native/sync.m",
             ],
             &[
                 "AVFoundation",
+                "CloudKit",
                 "Foundation",
                 "UIKit",
                 "UniformTypeIdentifiers",
@@ -23,8 +25,15 @@ fn main() {
                 "native/history_export.m",
                 "native/workout_files.m",
                 "native/spotify.m",
+                "native/sync.m",
             ],
-            &["AVFoundation", "IOKit", "AppKit", "UniformTypeIdentifiers"],
+            &[
+                "AVFoundation",
+                "CloudKit",
+                "IOKit",
+                "AppKit",
+                "UniformTypeIdentifiers",
+            ],
         )
     };
     cc::Build::new()
