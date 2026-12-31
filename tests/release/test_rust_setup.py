@@ -22,7 +22,7 @@ class RustSetupTests(unittest.TestCase):
     def test_immediate_success(self):
         result,calls,sleeps=self.run_setup(0)
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(calls,['toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy'])
+        self.assertEqual(calls,['toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy'])
         self.assertEqual(sleeps,[])
     def test_transient_retry(self):
         result,calls,sleeps=self.run_setup(2)

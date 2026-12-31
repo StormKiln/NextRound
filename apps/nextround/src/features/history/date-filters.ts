@@ -1,7 +1,6 @@
 export type DatePreset = 'all' | 'today' | '7days' | '30days' | 'custom';
 export type DateFilter =
-  | { preset: Exclude<DatePreset, 'custom'> }
-  | { preset: 'custom'; start: string; end: string };
+  { preset: Exclude<DatePreset, 'custom'> } | { preset: 'custom'; start: string; end: string };
 export type DateBounds = { start: number; end: number };
 export type DateError = { field: 'start' | 'end'; message: string };
 

@@ -26,6 +26,7 @@ let onSelect = vi.fn<(entry: ExerciseEntry) => void>();
 function setup(search = '', selected: typeof library = [], eligible = library) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   onSelect = vi.fn();
+  // biome-ignore lint/correctness/noComponentHookFactories: rendered once per test
   function PickerSession() {
     const [preset, setPreset] = useState<SuggestionPreset | null>(null);
     return h(ExerciseRecommendations, {
@@ -134,6 +135,7 @@ const many: ExerciseEntry[] = [
 function setupFavorites(ids: string[], search = '', ready = true) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   onSelect = vi.fn();
+  // biome-ignore lint/correctness/noComponentHookFactories: rendered once per test
   function PickerSession() {
     const [favoriteIds, setFavoriteIds] = useState(ids);
     return h(ExerciseRecommendations, {

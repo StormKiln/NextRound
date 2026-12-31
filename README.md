@@ -265,7 +265,6 @@ The 1.13.0 interface, captured in the browser preview with sample data. The macO
 
 ![Saved workout preview with timing, exercise targets and fixed actions](docs/screenshots/workout-preview.png)
 
-
 ## Data and distribution
 
 The macOS app stores versioned JSON documents with atomic native writes for workout history, saved templates and personal exercises. Core functionality works offline; there is no NextRound account, backend or AI service. Optional [iCloud sync](docs/icloud.md), on by default in builds that support it, copies this data to the person's own iCloud account. Notes stay separate from scores, comparison matching and exercise usage. Only completed sessions explicitly saved by the user appear in history; interrupted-session crash recovery is not available.
@@ -287,7 +286,7 @@ packages/core/            Shared workout models and validation
 docs/                     Product, release and validation documentation
 ```
 
-Prerequisites: macOS 14 or later, Node 24.3.0 (`.node-version`), Xcode command-line tools and Rust via rustup. `rust-toolchain.toml` pins Rust 1.98.1. The Makefile bootstraps pnpm 12.8.1 through npm.
+Prerequisites: macOS 14 or later, Node 26.15.1 (`.node-version`), Xcode command-line tools and Rust via rustup. `rust-toolchain.toml` pins Rust 1.101.0. The Makefile bootstraps pnpm 12.31.0 through npm.
 
 ```sh
 make install       # Install locked dependencies
@@ -301,7 +300,7 @@ make build-ios-simulator  # iPhone and iPad app for the simulator (Xcode 27)
 make test-ios      # UI tests on iPhone and iPad simulators
 ```
 
-Before browser tests, install Chromium with `npm exec --offline --yes --package=pnpm@12.8.1 -- pnpm exec playwright install chromium`. Native production timing/audio require the macOS app; browser preview is for interface development.
+Before browser tests, install Chromium with `npm exec --offline --yes --package=pnpm@12.31.0 -- pnpm exec playwright install chromium`. Native production timing/audio require the macOS app; browser preview is for interface development.
 
 Local test builds are not public signed/notarized releases. See [contributing](CONTRIBUTING.md), [GitHub release instructions](docs/release.md) and TestFlight packaging for [macOS](docs/testflight-macos.md) and [iOS](docs/testflight-ios.md). PRs use required checks and the merge queue without required reviewer approvals.
 

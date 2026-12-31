@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 // with draft preservation. Active runner/completion components stay eager.
 export function deferredScreen(load: () => Promise<ComponentType>) {
   let cached: ComponentType | undefined;
+  // biome-ignore lint/correctness/noComponentHookFactories: only called at module level, once per screen
   return function DeferredScreen() {
     const [component, setComponent] = useState<ComponentType | undefined>(() => cached);
     const [error, setError] = useState(false);
