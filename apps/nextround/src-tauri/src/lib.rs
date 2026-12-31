@@ -5,11 +5,13 @@ use tauri_plugin_opener::OpenerExt;
 mod audio;
 mod backup;
 mod clock;
+mod cloud;
 #[cfg(target_os = "ios")]
 mod documents;
 mod history;
 mod history_export;
 mod spotify;
+mod sync;
 mod templates;
 pub mod timer;
 mod training;
@@ -482,6 +484,12 @@ pub fn run() {
             spotify::spotify_settings,
             spotify::set_spotify_enabled,
             spotify::spotify_now_playing,
+            cloud::sync_status,
+            cloud::sync_exchange,
+            cloud::set_sync_enabled,
+            cloud::sync_now,
+            cloud::delete_synced_data,
+            cloud::replaced_versions,
             history::read_workout_history,
             history_export::save_history_csv,
             workout_files::open_workout_file,
@@ -523,6 +531,12 @@ pub fn run() {
         spotify::spotify_settings,
         spotify::set_spotify_enabled,
         spotify::spotify_now_playing,
+        cloud::sync_status,
+        cloud::sync_exchange,
+        cloud::set_sync_enabled,
+        cloud::sync_now,
+        cloud::delete_synced_data,
+        cloud::replaced_versions,
         history::read_workout_history,
         history_export::save_history_csv,
         workout_files::open_workout_file,
@@ -627,6 +641,7 @@ pub fn run() {
                 ));
                 alerts::watch(app.handle().clone());
             }
+            cloud::manage(app.handle()).map_err(std::io::Error::other)?;
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(50));

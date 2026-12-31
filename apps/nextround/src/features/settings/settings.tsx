@@ -1,9 +1,11 @@
-import { Download, Info, Settings2, X } from 'lucide-react';
+import { Cloud, Download, Info, Settings2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { ExternalLink } from '@/components/external-link';
 import { Button } from '@/components/ui/button';
 import { BackupPanel } from '@/features/backup/panel';
+import { SyncSettings } from '@/features/sync/settings';
+import { useSyncing } from '@/features/sync/sync';
 import { deviceName, ios } from '@/native/platform';
 import icon from '../../../../../assets/icons/ios/AppIcon.appiconset/AppIcon.png';
 import { version } from '../../../package.json';
@@ -24,9 +26,10 @@ export function Settings({
   const dismiss = () => {
     if (!installing) onClose();
   };
-  const [section, setSection] = useState<'general' | 'updates' | 'about' | 'equipment' | 'backup'>(
-    initialSection,
-  );
+  const [section, setSection] = useState<
+    'general' | 'updates' | 'about' | 'equipment' | 'backup' | 'sync'
+  >(initialSection);
+  const syncing = useSyncing();
   return (
     <Dialog title="Settings" onClose={dismiss} className="settings-dialog">
       <div className="settings-layout">
@@ -66,6 +69,14 @@ export function Settings({
           </Button>
           <Button
             variant="ghost"
+            aria-pressed={section === 'sync'}
+            onClick={() => setSection('sync')}
+          >
+            <Cloud size={17} />
+            iCloud
+          </Button>
+          <Button
+            variant="ghost"
             aria-pressed={section === 'backup'}
             onClick={() => setSection('backup')}
           >
@@ -86,6 +97,8 @@ export function Settings({
           </Button>
           {section === 'backup' ? (
             <BackupPanel />
+          ) : section === 'sync' ? (
+            <SyncSettings />
           ) : section === 'general' ? (
             ios ? (
               <IosSettings />
@@ -106,8 +119,8 @@ export function Settings({
                 <ExternalLink page="issues">Feedback &amp; support</ExternalLink>
               </div>
               <p className="muted">
-                Made for {ios ? 'iPhone and iPad' : 'macOS'}. Saved workouts and history stay on
-                this {deviceName}.
+                Made for {ios ? 'iPhone and iPad' : 'macOS'}. Saved workouts and history{' '}
+                {syncing ? 'sync through your own iCloud account.' : `stay on this ${deviceName}.`}
               </p>
             </>
           ) : (

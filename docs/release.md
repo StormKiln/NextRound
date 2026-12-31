@@ -29,6 +29,8 @@ gh workflow run release.yml --repo StormKiln/NextRound --ref main
 
 Required secrets: `APPLE_CERTIFICATE` (base64 Developer ID Application p12), `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific), and `APPLE_TEAM_ID`. The workflow selects exactly one valid Developer ID identity from the imported keychain and checks its team against `APPLE_TEAM_ID`.
 
+Optional secret: `MACOS_DEVELOPER_ID_PROFILE_BASE64`, a Developer ID provisioning profile that turns on iCloud sync in the download. Without it the release still builds, and the app says that sync is unavailable. See [iCloud sync](icloud.md).
+
 ## Local test artifacts
 
 `make build-app` creates an ad-hoc-signed `.app` for local verification. `make build-macos` also requests a DMG. These artifacts are not the final release and must not be uploaded as a signed/notarized release.

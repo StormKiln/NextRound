@@ -12,6 +12,8 @@ use std::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+/// New items stop at 100. Libraries combined by iCloud sync can hold more, and stay readable.
+const STORED_LIMIT: usize = 1000;
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -121,7 +123,7 @@ fn name_value(name: &str) -> Result<String, String> {
 fn js_whitespace(c: char) -> bool {
     matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
-fn normalized_name(name: &str) -> String {
+pub(crate) fn normalized_name(name: &str) -> String {
     name.nfkc()
         .collect::<String>()
         .split(js_whitespace)
@@ -159,6 +161,65 @@ fn unique_id() -> String {
         NEXT_ID.fetch_add(1, Ordering::Relaxed)
     )
 }
+fn parse(raw: &[u8]) -> Result<TemplateDocument, String> {
+    let wire: serde_json::Value = serde_json::from_slice(raw)
+        .map_err(|_| "Saved workouts are unreadable; existing data is preserved.")?;
+    if (wire["version"] == 1 && wire.get("collections").is_some())
+        || (wire["version"] == 2 && !wire["collections"].is_array())
+    {
+        return Err("Invalid collection schema; existing data is preserved.".into());
+    }
+    let mut document: TemplateDocument = serde_json::from_slice(raw).map_err(|error| {
+        format!("Saved workouts are unreadable; existing data is preserved: {error}")
+    })?;
+    if document.version != 1 && document.version != 2 {
+        return Err(
+            "This saved workout version is unsupported. Existing data is preserved.".into(),
+        );
+    }
+    if document.templates.len() > STORED_LIMIT {
+        return Err("Saved workouts exceed the supported limit.".into());
+    }
+    let mut ids = HashSet::new();
+    for entry in &document.templates {
+        if entry.id.is_empty() || entry.id.len() > 120 || !ids.insert(&entry.id) {
+            return Err("Saved workout identifiers are invalid.".into());
+        }
+        name_value(&entry.name)?;
+        timer::validate(&entry.config)?;
+    }
+    if document.collections.len() > STORED_LIMIT
+        || (document.version == 1 && !document.collections.is_empty())
+    {
+        return Err("Invalid saved collections.".into());
+    }
+    let mut collection_ids = HashSet::new();
+    let mut names = HashSet::new();
+    for c in &document.collections {
+        collection_name(&c.name)?;
+        if c.id.is_empty()
+            || c.id.len() > 120
+            || !collection_ids.insert(&c.id)
+            || !names.insert(normalized_name(&c.name))
+        {
+            return Err("Invalid saved collections.".into());
+        }
+        let mut members = HashSet::new();
+        if c.workout_ids
+            .iter()
+            .any(|id| !ids.contains(id) || !members.insert(id))
+        {
+            return Err("Invalid collection membership.".into());
+        }
+    }
+    document.version = 2;
+    Ok(document)
+}
+/// Validates a document from another device and returns it as this app stores it.
+pub(crate) fn normalize(document: serde_json::Value) -> Result<serde_json::Value, String> {
+    let raw = serde_json::to_vec(&document).map_err(|e| e.to_string())?;
+    serde_json::to_value(parse(&raw)?).map_err(|e| e.to_string())
+}
 impl TemplateStore {
     pub fn new(path: PathBuf) -> Self {
         Self {
@@ -178,58 +239,7 @@ impl TemplateStore {
             }
             Err(error) => return Err(format!("Cannot read saved workouts: {error}")),
         };
-        let wire: serde_json::Value = serde_json::from_slice(&raw)
-            .map_err(|_| "Saved workouts are unreadable; existing data is preserved.")?;
-        if (wire["version"] == 1 && wire.get("collections").is_some())
-            || (wire["version"] == 2 && !wire["collections"].is_array())
-        {
-            return Err("Invalid collection schema; existing data is preserved.".into());
-        }
-        let mut document: TemplateDocument = serde_json::from_slice(&raw).map_err(|error| {
-            format!("Saved workouts are unreadable; existing data is preserved: {error}")
-        })?;
-        if document.version != 1 && document.version != 2 {
-            return Err(
-                "This saved workout version is unsupported. Existing data is preserved.".into(),
-            );
-        }
-        if document.templates.len() > 100 {
-            return Err("Saved workouts exceed the 100 workout limit.".into());
-        }
-        let mut ids = HashSet::new();
-        for entry in &document.templates {
-            if entry.id.is_empty() || entry.id.len() > 120 || !ids.insert(&entry.id) {
-                return Err("Saved workout identifiers are invalid.".into());
-            }
-            name_value(&entry.name)?;
-            timer::validate(&entry.config)?;
-        }
-        if document.collections.len() > 100
-            || (document.version == 1 && !document.collections.is_empty())
-        {
-            return Err("Invalid saved collections.".into());
-        }
-        let mut collection_ids = HashSet::new();
-        let mut names = HashSet::new();
-        for c in &document.collections {
-            collection_name(&c.name)?;
-            if c.id.is_empty()
-                || c.id.len() > 120
-                || !collection_ids.insert(&c.id)
-                || !names.insert(normalized_name(&c.name))
-            {
-                return Err("Invalid saved collections.".into());
-            }
-            let mut members = HashSet::new();
-            if c.workout_ids
-                .iter()
-                .any(|id| !ids.contains(id) || !members.insert(id))
-            {
-                return Err("Invalid collection membership.".into());
-            }
-        }
-        document.version = 2;
-        Ok(document)
+        parse(&raw)
     }
     pub fn read(&self) -> Result<TemplateDocument, String> {
         let _guard = self.gate.lock().map_err(|_| "Saved workouts unavailable")?;

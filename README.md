@@ -4,7 +4,7 @@
 
 Plan your workout. Run the clock. Track your progress.
 
-NextRound is an offline workout timer and planner for **Apple Silicon Macs running macOS 14 or later**. No account is required. Workouts, personal exercises, preferences and saved results stay on your Mac.
+NextRound is an offline workout timer and planner for **Apple Silicon Macs running macOS 14 or later**. No account is required. Workouts, personal exercises and saved results are stored on your Mac, and the next release can keep them in step with your other devices through your own iCloud.
 
 **Current release: 3.3.0.** [Download for macOS](https://github.com/StormKiln/NextRound/releases/latest) · [Release notes](docs/release-notes-3.3.0.md) · [Privacy policy](PRIVACY.md)
 
@@ -268,13 +268,13 @@ The 1.13.0 interface, captured in the browser preview with sample data. The macO
 
 ## Data and distribution
 
-The macOS app stores versioned JSON documents with atomic native writes for workout history, saved templates and personal exercises. Core functionality works offline; there is no account, backend, cloud sync or AI service. Notes stay separate from scores, comparison matching and exercise usage. Only completed sessions explicitly saved by the user appear in history; interrupted-session crash recovery is not available.
+The macOS app stores versioned JSON documents with atomic native writes for workout history, saved templates and personal exercises. Core functionality works offline; there is no NextRound account, backend or AI service. Optional [iCloud sync](docs/icloud.md), on by default in builds that support it, copies this data to the person's own iCloud account. Notes stay separate from scores, comparison matching and exercise usage. Only completed sessions explicitly saved by the user appear in history; interrupted-session crash recovery is not available.
 
 GitHub downloads are Developer ID signed and notarized, with signed in-app updates. TestFlight/App Store builds update through Apple. The two distribution channels have separate local data; switching channels does not transfer your library or history. Updates do not install during an active workout or an unsaved result/note flow.
 
 **In development:** an iPhone and iPad app for iOS 27 and iPadOS 27, built from the same code. It is not released yet. See [how it behaves](docs/ios.md).
 
-**Planned:** cross-device synchronization decisions, and recommendations matched to available time and desired intensity. These are not shipped features. The existing history-based exercise suggestions are heuristics, not personalized coaching.
+**Planned:** recommendations matched to available time and desired intensity. These are not shipped features. The existing history-based exercise suggestions are heuristics, not personalized coaching.
 
 ## Development
 

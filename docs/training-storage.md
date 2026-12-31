@@ -4,7 +4,7 @@ The six existing workout engines and 1.x files remain unchanged. `training-v1.js
 
 Session and block IDs are stable. Each block contains an independent validated workout configuration. Training writes use an atomic temporary-file/sync/rename operation and compare the expected prior document under a process mutex. Browser development uses the same validation and serializes mutations. A downgrade can still read the unchanged 1.x stores, but cannot display 2.0 training data; do not use an older app to manage restored 2.0 data.
 
-The full backup format and coordinated restore transaction are documented with the backup implementation. No account or cloud service is introduced.
+The full backup format and coordinated restore transaction are documented with the backup implementation. These files stay the source for the app; [iCloud sync](icloud.md) keeps them in step between devices.
 
 ## Actual performance contract
 

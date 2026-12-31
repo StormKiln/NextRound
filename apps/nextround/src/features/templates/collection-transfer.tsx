@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { deviceName } from '@/native/platform';
 import { importMixedCollection } from '../sessions/collection-import';
 import { sessionTimeLabel } from '../sessions/model';
 import { readTraining, trainingKey } from '../sessions/repository';
@@ -381,7 +380,7 @@ export function CollectionExport({
       <div className="template-preview-body collection-body">
         <p>
           Export this entire collection, including workouts hidden by Home filters. History, notes,
-          favourites and preferences stay on this {deviceName}.
+          favourites and preferences are not included.
         </p>
         {preview && (
           <>

@@ -10,6 +10,9 @@ import subprocess
 import stat
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cloud_signing
+
 
 def build_number(run, attempt):
     if not 1 <= run < 999900 or not 1 <= attempt <= 99:
@@ -95,6 +98,11 @@ def main():
                     'com.apple.security.scripting-targets': {'com.spotify.client': ['com.spotify.playback', 'com.spotify.library']},
                     'com.apple.application-identifier': app_id,
                     'com.apple.developer.team-identifier': team}
+    cloud = cloud_signing.entitlements(profile)
+    entitlements.update(cloud)
+    info_path = str(Path('apps/nextround/src-tauri/Info.appstore.plist').resolve())
+    if cloud:
+        info_path = cloud_signing.write_info(directory / 'Info.appstore.plist', info_path)
     entitlements_path = directory / 'entitlements.plist'
     entitlements_path.write_bytes(plistlib.dumps(entitlements))
     number = build_number(int(os.environ['GITHUB_RUN_NUMBER']), int(os.environ['GITHUB_RUN_ATTEMPT']))
@@ -102,11 +110,12 @@ def main():
         'signingIdentity': app_name, 'bundleVersion': number,
         'entitlements': str(entitlements_path),
         'files': {'embedded.provisionprofile': str(profile_path)},
-        'infoPlist': str(Path('apps/nextround/src-tauri/Info.appstore.plist').resolve())}}}
+        'infoPlist': info_path}}}
     (directory / 'tauri.appstore.json').write_text(json.dumps(store_config))
     (directory / 'metadata.json').write_text(json.dumps({'version':config['version'], 'build':number, 'bundle':config['identifier'], 'team':team}))
     with open(os.environ['GITHUB_ENV'], 'a') as env:
         env.write(f'APPSTORE_INSTALLER_IDENTITY={installer_name}\nAPPSTORE_BUILD_NUMBER={number}\n')
+    cloud_signing.report(cloud, 'Mac App Store')
     print(f'Validated App Store identities/profile for {config["identifier"]}, build {number}')
 
 

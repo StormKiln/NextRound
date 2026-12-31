@@ -350,6 +350,11 @@ export function parseRecovery(value: unknown): Recovery {
     updatedAt: integer(r.updatedAt, 8640000000000000),
   };
 }
+/** Libraries combined by iCloud sync can already hold more, so only additions are limited. */
+export function assertSessionLimit(previous: TrainingDocument, next: TrainingDocument) {
+  if (next.sessions.length > 100 && next.sessions.length > previous.sessions.length)
+    throw new Error('The library limit is 100 sessions. Delete one before adding another.');
+}
 export function parseTrainingDocument(value: unknown): TrainingDocument {
   const d = object(value);
   keys(d, ['version', 'sessions', 'results', 'actuals', 'recovery']);
@@ -367,7 +372,7 @@ export function parseTrainingDocument(value: unknown): TrainingDocument {
   }
   return {
     version: 1,
-    sessions: unique(list(d.sessions, 100).map(parseSession), (s) => s.id),
+    sessions: unique(list(d.sessions, 1000).map(parseSession), (s) => s.id),
     results: unique(list(d.results, 100000).map(parseResult), (r) => r.id),
     actuals,
     recovery: d.recovery === null ? null : parseRecovery(d.recovery),

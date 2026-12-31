@@ -1,6 +1,11 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex};
+use std::{
+    collections::{BTreeSet, HashSet},
+    fs,
+    path::PathBuf,
+    sync::Mutex,
+};
 const INVALID: &str =
     "Personal exercises are unreadable or unsupported. Existing data has been preserved.";
 #[derive(Deserialize)]
@@ -39,13 +44,62 @@ fn list(v: &Value, allowed: &[&str], required: bool) -> Result<(), String> {
     }
     Ok(())
 }
-fn validate_document(v: &Value) -> Result<(), String> {
+const EQUIPMENT: [&str; 8] = [
+    "kettlebell",
+    "dumbbell",
+    "jump-rope",
+    "rower",
+    "raised-surface",
+    "jump-box",
+    "pullup-bar",
+    "slam-ball",
+];
+/// Checks starred exercises from another device, with the rules of `exercises/favorites.ts`.
+pub(crate) fn favourites(v: Value) -> Result<Value, String> {
+    keys(&v, &["version", "ids"])?;
+    let ids = v["ids"].as_array().ok_or(INVALID)?;
+    let mut unique = BTreeSet::new();
+    if v["version"] != 1
+        || ids.len() > 5000
+        || !ids.iter().filter_map(Value::as_str).all(|id| {
+            id.len() <= 120
+                && id.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-'))
+                && unique.insert(id)
+        })
+        || unique.len() != ids.len()
+    {
+        return Err(INVALID.into());
+    }
+    Ok(json!({"version":1,"ids":unique}))
+}
+/// Checks the equipment selection from another device. `null` means that none was chosen.
+pub(crate) fn equipment(v: Value) -> Result<Value, String> {
+    keys(&v, &["version", "selection"])?;
+    if v["version"] != 1 {
+        return Err(INVALID.into());
+    }
+    if v["selection"].is_null() {
+        return Ok(json!({"version":1,"selection":null}));
+    }
+    list(&v["selection"], &EQUIPMENT, false)?;
+    let selection: BTreeSet<_> = v["selection"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    Ok(json!({"version":1,"selection":selection}))
+}
+pub(crate) fn validate_document(v: &Value) -> Result<(), String> {
     keys(v, &["version", "exercises"])?;
     if v["version"] != 1 {
         return Err(INVALID.into());
     }
     let entries = v["exercises"].as_array().ok_or(INVALID)?;
-    if entries.len() > 500 {
+    if entries.len() > 5000 {
         return Err(INVALID.into());
     }
     let mut ids = HashSet::new();
@@ -91,20 +145,7 @@ fn validate_document(v: &Value) -> Result<(), String> {
         {
             return Err(INVALID.into());
         }
-        list(
-            &e["equipment"],
-            &[
-                "kettlebell",
-                "dumbbell",
-                "jump-rope",
-                "rower",
-                "raised-surface",
-                "jump-box",
-                "pullup-bar",
-                "slam-ball",
-            ],
-            false,
-        )?;
+        list(&e["equipment"], &EQUIPMENT, false)?;
         list(
             &e["targetAreas"],
             &[

@@ -1,6 +1,11 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { assertStorageReady } from '../backup/gate';
-import { emptyTraining, parseTrainingDocument, type TrainingDocument } from './model';
+import {
+  assertSessionLimit,
+  emptyTraining,
+  parseTrainingDocument,
+  type TrainingDocument,
+} from './model';
 export const TRAINING_KEY = 'nextround.training.v1';
 export const trainingKey = ['training'];
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -14,11 +19,13 @@ export function createTrainingRepository(storage: StorageLike) {
   const mutate = (change: (document: TrainingDocument) => void) => {
     const task = pending.then(async () => {
       const document = await read();
-      change(document);
-      const next = parseTrainingDocument(document);
+      const next = structuredClone(document);
+      change(next);
+      assertSessionLimit(document, next);
+      const saved = parseTrainingDocument(next);
       assertStorageReady(storage);
-      storage.setItem(TRAINING_KEY, JSON.stringify(next));
-      return next;
+      storage.setItem(TRAINING_KEY, JSON.stringify(saved));
+      return saved;
     });
     pending = task.catch(() => undefined);
     return task;
@@ -43,6 +50,7 @@ export function mutateTraining(
     const previous = await readTraining();
     const next = structuredClone(previous);
     change(next);
+    assertSessionLimit(previous, next);
     return parseTrainingDocument(
       await invoke('write_training', { expected: previous, next: parseTrainingDocument(next) }),
     );

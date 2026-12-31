@@ -2,6 +2,7 @@ use crate::{templates::atomic_write, timer};
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf, sync::Mutex};
 
+pub(crate) const FILE_LIMIT: usize = 32 * 1024 * 1024;
 pub struct TrainingStore {
     pub(crate) path: PathBuf,
     pub(crate) gate: Mutex<()>,
@@ -16,7 +17,7 @@ impl TrainingStore {
     pub(crate) fn read_disk(&self) -> Result<Value, String> {
         match fs::read(&self.path) {
             Ok(bytes) => {
-                if bytes.len() > 32 * 1024 * 1024 {
+                if bytes.len() > FILE_LIMIT {
                     return Err("Training data exceeds 32 MiB.".into());
                 }
                 let value: Value = serde_json::from_slice(&bytes)
@@ -37,8 +38,15 @@ impl TrainingStore {
         if self.read_disk()? != expected {
             return Err("Training data changed. Refresh and try again.".into());
         }
+        // Libraries combined by iCloud sync can already hold more.
+        let sessions = |document: &Value| document["sessions"].as_array().map_or(0, Vec::len);
+        if sessions(&next) > 100 && sessions(&next) > sessions(&expected) {
+            return Err(
+                "The library limit is 100 sessions. Delete one before adding another.".into(),
+            );
+        }
         let bytes = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
-        if bytes.len() > 32 * 1024 * 1024 {
+        if bytes.len() > FILE_LIMIT {
             return Err("Training data exceeds 32 MiB.".into());
         }
         atomic_write(&self.path, &bytes)?;
@@ -64,7 +72,7 @@ pub(crate) fn validate(value: &Value) -> Result<(), String> {
         .get("results")
         .and_then(Value::as_array)
         .ok_or("Invalid results")?;
-    if sessions.len() > 100 || results.len() > 100000 {
+    if sessions.len() > 1000 || results.len() > 100000 {
         return Err("Training storage limit reached".into());
     }
     let mut ids = std::collections::HashSet::new();

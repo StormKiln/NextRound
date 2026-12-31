@@ -4,6 +4,9 @@ import plistlib
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cloud_signing
+
 
 def problems(app):
     app = Path(app)
@@ -39,7 +42,7 @@ def signing_problems(app, metadata, entitlements):
         found.append('The app is signed for a different identifier')
     if entitlements.get('get-task-allow'):
         found.append('A store build must not allow debugging')
-    return found
+    return found + cloud_signing.problems(entitlements, info, metadata.get('cloud', {}))
 
 
 if __name__ == '__main__':

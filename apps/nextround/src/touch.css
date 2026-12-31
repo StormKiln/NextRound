@@ -226,6 +226,12 @@ body::before {
     flex: 1;
     min-height: 52px;
   }
+  .training-banner {
+    padding: 12px 16px;
+  }
+}
+
+@media (max-width: 580px) {
   /* A session keeps its own controls in the fixed footer, so its runner scrolls with the page. */
   .training-run .runner:not(.amrap-runner),
   .training-run .amrap-runner {
@@ -235,12 +241,6 @@ body::before {
   .training-run .runner .runner-content {
     flex: none;
   }
-  .training-banner {
-    padding: 12px 16px;
-  }
-}
-
-@media (max-width: 580px) {
   .runner:not(.amrap-runner) > .runner-content,
   .amrap-runner > .runner-content {
     display: flex;
@@ -326,7 +326,72 @@ body::before {
   .runner:not(.amrap-runner) .movement > .movement-description {
     font-size: 16px;
   }
-  .training-run .runner .timer-face {
-    width: min(42vw, 220px);
+  .training-banner {
+    padding: 6px 16px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .training-banner h1 {
+    font-size: 18px;
+  }
+  .training-run .session-footer {
+    padding-top: 8px;
+    padding-bottom: calc(8px + var(--safe-bottom));
+  }
+}
+
+/* A session puts a banner above the workout and a fixed footer below it. Fit the workout between
+   them, and size the timer to the height that is left. */
+@media (pointer: coarse) and (min-width: 581px) {
+  .training-run:has(> .runner) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--header) - var(--safe-top) - var(--safe-bottom));
+  }
+  .training-run > .runner:not(.amrap-runner),
+  .training-run > .amrap-runner {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding-bottom: 92px;
+  }
+  .training-run > .runner > .runner-content {
+    container-type: size;
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 8px 0;
+  }
+  .training-run > .runner .timer-face {
+    container-type: inline-size;
+    width: min(100%, 100cqh);
+    margin: 0 auto;
+  }
+  .training-run > .runner .timer-digits {
+    font-size: 23cqw;
+    line-height: 1.2;
+  }
+  .training-run > .runner .movement {
+    align-self: stretch;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+@media (pointer: coarse) and (min-width: 581px) and (max-height: 500px) {
+  .training-run > .runner:not(.amrap-runner),
+  .training-run > .amrap-runner {
+    padding-bottom: 68px;
+  }
+  .training-run > .runner > .runner-content {
+    grid-template-columns: 1fr 2fr;
+  }
+}
+@media (max-width: 580px) and (max-height: 700px) {
+  .training-run .runner:not(.amrap-runner) .timer-face,
+  .training-run .amrap-runner .timer-face {
+    width: min(56vw, 28dvh);
   }
 }

@@ -11,6 +11,7 @@ app=apps/nextround/src-tauri/target/release/bundle/macos/NextRound.app
 codesign --verify --deep --strict "$app"
 python3 scripts/testflight-config.py --check-bundle "$app"
 codesign -d --entitlements :- "$app" > "$TESTFLIGHT_DIR/signed-entitlements.plist"
+python3 scripts/cloud_signing.py check "$TESTFLIGHT_DIR" "$app"
 python3 - "$app" <<'PY'
 import json, os, plistlib, sys
 from pathlib import Path

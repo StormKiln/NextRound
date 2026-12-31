@@ -214,6 +214,24 @@ fn with_stores<T>(
     app: &tauri::AppHandle,
     action: impl FnOnce(Transaction) -> Result<T, String>,
 ) -> Result<T, String> {
+    try_with_stores(app, action)?.ok_or_else(|| {
+        "Finish your workout and resolve unsaved results or notes before backup/restore.".into()
+    })
+}
+/// Runs a sync step on the current data. Returns nothing while a workout or edit is in progress.
+pub(crate) fn synchronize<T>(
+    app: &tauri::AppHandle,
+    preferences: Value,
+    action: impl FnOnce(Value) -> Result<T, String>,
+) -> Result<Option<T>, String> {
+    ensure_app_ready(app)?;
+    try_with_stores(app, |t| action(t.snapshot(preferences)?))
+}
+/// Holds every store so that they are read and written as one. Returns nothing while busy.
+fn try_with_stores<T>(
+    app: &tauri::AppHandle,
+    action: impl FnOnce(Transaction) -> Result<T, String>,
+) -> Result<Option<T>, String> {
     let rt = app.state::<crate::Shared>();
     let mut runtime = rt.lock().map_err(|_| "Timer unavailable")?;
     runtime.update();
@@ -225,10 +243,7 @@ fn with_stores<T>(
             .as_ref()
             .is_some_and(|s| s.active() || s.needs_result_decision())
     {
-        return Err(
-            "Finish your workout and resolve unsaved results or notes before backup/restore."
-                .into(),
-        );
+        return Ok(None);
     }
     let templates = app.state::<TemplateStore>();
     let _t = templates.gate.lock().map_err(|_| "Templates unavailable")?;
@@ -238,7 +253,7 @@ fn with_stores<T>(
     let _p = personal.gate.lock().map_err(|_| "Exercises unavailable")?;
     let training = app.state::<TrainingStore>();
     let _s = training.gate.lock().map_err(|_| "Training unavailable")?;
-    action(transaction(app)?)
+    action(transaction(app)?).map(Some)
 }
 #[tauri::command]
 pub fn backup_snapshot(app: tauri::AppHandle, preferences: Value) -> Result<Value, String> {

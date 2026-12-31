@@ -136,6 +136,31 @@ fn validate_result(result: &WorkoutResult) -> Result<(), String> {
     }
     Ok(())
 }
+fn parse(raw: &[u8]) -> Result<HistoryDocument, String> {
+    let mut document: HistoryDocument = serde_json::from_slice(raw)
+        .map_err(|e| format!("Workout history is unreadable; existing data is preserved: {e}"))?;
+    if document.version != 1 {
+        return Err(
+            "This workout history version is unsupported. Existing data is preserved.".into(),
+        );
+    }
+    let mut ids = HashSet::new();
+    for result in &mut document.results {
+        validate_result(result)?;
+        if blank_note(&result.note) {
+            result.note.clear();
+        }
+        if !ids.insert(&result.id) {
+            return Err("Duplicate history identifiers; existing data is preserved.".into());
+        }
+    }
+    Ok(document)
+}
+/// Validates a document from another device and returns it as this app stores it.
+pub(crate) fn normalize(document: serde_json::Value) -> Result<serde_json::Value, String> {
+    let raw = serde_json::to_vec(&document).map_err(|e| e.to_string())?;
+    serde_json::to_value(parse(&raw)?).map_err(|e| e.to_string())
+}
 impl HistoryStore {
     pub fn new(path: PathBuf) -> Self {
         Self {
@@ -154,25 +179,7 @@ impl HistoryStore {
             }
             Err(e) => return Err(format!("Cannot read workout history: {e}")),
         };
-        let mut document: HistoryDocument = serde_json::from_slice(&raw).map_err(|e| {
-            format!("Workout history is unreadable; existing data is preserved: {e}")
-        })?;
-        if document.version != 1 {
-            return Err(
-                "This workout history version is unsupported. Existing data is preserved.".into(),
-            );
-        }
-        let mut ids = HashSet::new();
-        for result in &mut document.results {
-            validate_result(result)?;
-            if blank_note(&result.note) {
-                result.note.clear();
-            }
-            if !ids.insert(&result.id) {
-                return Err("Duplicate history identifiers; existing data is preserved.".into());
-            }
-        }
-        Ok(document)
+        parse(&raw)
     }
     pub fn read(&self) -> Result<HistoryDocument, String> {
         let _guard = self.gate.lock().map_err(|_| "History unavailable")?;
