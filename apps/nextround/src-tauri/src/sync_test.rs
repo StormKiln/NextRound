@@ -467,3 +467,19 @@ fn random_edits_always_converge() {
         templates::normalize(devices[0].data["templates"].clone()).unwrap();
     }
 }
+#[test]
+fn a_repeated_old_version_does_not_undo_an_edit_that_was_sent_meanwhile() {
+    let mut cloud = Cloud::default();
+    let mut a = Device::new(with(vec![workout("w1", "First")], vec![]));
+    a.sync(&mut cloud);
+    let (name, first) = cloud.log[0].clone();
+    // The edit is on its way when a workout starts, so nothing received is applied for a while.
+    a.data = with(vec![workout("w1", "Second")], vec![]);
+    let (key, value) = a.state.outbox(&a.data)[&name].clone();
+    a.state.receive(name.clone(), first);
+    assert!(a.state.outbox(&a.data).contains_key(&name));
+    a.state.sent(&payload(&key, &value), "2".into());
+    a.apply();
+    assert_eq!(a.workouts(), ["Second"]);
+    assert!(a.state.outbox(&a.data).is_empty());
+}

@@ -55,7 +55,10 @@ static CKRecord *decode_tag(NSString *tag) {
 @property(nonatomic) unsigned long long generation;
 @property(nonatomic) nr_sync_event event;
 @property(nonatomic) void *context;
-@property(nonatomic, strong) CKSyncEngine *engine;
+// Cleared by `stop` on another thread.
+@property(atomic, strong) CKSyncEngine *engine;
+// Whether iCloud ever confirmed the zone. If it is gone after that, someone deleted it.
+@property(atomic) BOOL zoneKnown;
 // Record name to { version, payload, tag }. Guarded by @synchronized(self).
 @property(nonatomic, copy) NSDictionary<NSString *, NSDictionary *> *queue;
 @property(nonatomic, strong) id observer;
@@ -85,6 +88,7 @@ static CKRecord *decode_tag(NSString *tag) {
                                          stateSerialization:serialization
                                                    delegate:self];
     self.engine = [[CKSyncEngine alloc] initWithConfiguration:configuration];
+    self.zoneKnown = zone;
     if (!zone) [self createZone];
     [self checkAccount];
     __weak NRSync *weak = self;
@@ -119,6 +123,16 @@ static CKRecord *decode_tag(NSString *tag) {
 - (void)replaceQueue:(NSDictionary<NSString *, NSDictionary *> *)queue {
     @synchronized(self) {
         self.queue = queue;
+    }
+    [self requeue];
+}
+
+// The engine drops a change that iCloud refused, so everything unsent is added again. It ignores
+// changes that are already waiting.
+- (void)requeue {
+    NSDictionary *queue;
+    @synchronized(self) {
+        queue = self.queue;
     }
     NSMutableArray<CKSyncEnginePendingRecordZoneChange *> *changes = [NSMutableArray array];
     for (NSString *name in queue) {
@@ -167,14 +181,26 @@ static CKRecord *decode_tag(NSString *tag) {
     }
 }
 
+- (void)saved:(CKRecord *)record {
+    NSString *name = record.recordID.recordName;
+    @synchronized(self) {
+        // Newer content may have been queued meanwhile.
+        if (![self.queue[name][@"payload"] isEqual:record.encryptedValues[@"payload"]]) return;
+        NSMutableDictionary *queue = [self.queue mutableCopy];
+        [queue removeObjectForKey:name];
+        self.queue = queue;
+    }
+}
+
 - (void)failedToSave:(CKRecord *)record error:(NSError *)error {
     CKRecordID *recordID = record.recordID;
     NSInteger code = [error.domain isEqualToString:CKErrorDomain] ? error.code : 0;
     switch (code) {
         case CKErrorServerRecordChanged: {
             CKRecord *server = error.userInfo[CKRecordChangedErrorServerRecordKey];
+            if (!server) break;
             [self forget:recordID];
-            if (server) [self report:@{ @"event" : @"conflict", @"record" : [self describe:server] }];
+            [self report:@{ @"event" : @"conflict", @"record" : [self describe:server] }];
             return;
         }
         case CKErrorUnknownItem:
@@ -182,8 +208,12 @@ static CKRecord *decode_tag(NSString *tag) {
             [self report:@{ @"event" : @"vanished", @"name" : recordID.recordName }];
             return;
         case CKErrorZoneNotFound:
-            [self createZone];
-            [self report:@{ @"event" : @"zoneLost" }];
+            // The records are queued again once the zone is saved.
+            if (self.zoneKnown) {
+                [self report:@{ @"event" : @"zoneDeleted" }];
+            } else {
+                [self createZone];
+            }
             return;
         case CKErrorUserDeletedZone:
             [self report:@{ @"event" : @"zoneDeleted" }];
@@ -197,9 +227,10 @@ static CKRecord *decode_tag(NSString *tag) {
             ]];
             return;
         default:
-            os_log_error(sync_log(), "Save failed: %{public}@ %ld", error.domain, (long)error.code);
-            [self report:@{ @"event" : @"failed", @"code" : @(code) }];
+            break;
     }
+    os_log_error(sync_log(), "Save failed: %{public}@ %ld", error.domain, (long)error.code);
+    [self report:@{ @"event" : @"rejected", @"name" : recordID.recordName, @"code" : @(code) }];
 }
 
 - (void)syncEngine:(CKSyncEngine *)engine handleEvent:(CKSyncEngineEvent *)event {
@@ -213,10 +244,9 @@ static CKRecord *decode_tag(NSString *tag) {
         case CKSyncEngineEventTypeAccountChange: {
             CKSyncEngineAccountChangeEvent *change = event.accountChangeEvent;
             if (change.changeType == CKSyncEngineAccountChangeTypeSignIn) {
-                // The engine forgets pending work when the account changes.
-                [engine.state addPendingDatabaseChanges:@[ [[CKSyncEnginePendingZoneSave alloc]
-                                                           initWithZone:[[CKRecordZone alloc]
-                                                                            initWithZoneID:zone_id()]] ]];
+                // The engine forgets pending work when the account changes. A zone that existed is
+                // not created again: another device may have deleted it.
+                if (!self.zoneKnown) [self createZone];
                 [self report:@{
                     @"event" : @"signedIn",
                     @"user" : change.currentUser.recordName ?: @""
@@ -233,7 +263,10 @@ static CKRecord *decode_tag(NSString *tag) {
                      .deletions) {
                 if (![deletion.zoneID.zoneName isEqualToString:kZone]) continue;
                 BOOL reset = deletion.reason == CKSyncEngineZoneDeletionReasonEncryptedDataReset;
-                if (reset) [self createZone];
+                if (reset) {
+                    self.zoneKnown = NO;
+                    [self createZone];
+                }
                 [self report:@{ @"event" : reset ? @"zoneLost" : @"zoneDeleted" }];
             }
             break;
@@ -250,16 +283,27 @@ static CKRecord *decode_tag(NSString *tag) {
         }
         case CKSyncEngineEventTypeSentDatabaseChanges: {
             CKSyncEngineSentDatabaseChangesEvent *sent = event.sentDatabaseChangesEvent;
-            if (sent.savedZones.count > 0) [self report:@{ @"event" : @"zoneSaved" }];
+            if (sent.savedZones.count > 0) {
+                self.zoneKnown = YES;
+                [self report:@{ @"event" : @"zoneSaved" }];
+                [self requeue];
+            }
             for (CKSyncEngineFailedZoneSave *failure in sent.failedZoneSaves) {
-                [self report:@{ @"event" : @"failed", @"code" : @(failure.error.code) }];
+                [self report:@{
+                    @"event" : @"rejected",
+                    @"name" : @"",
+                    @"code" : @(failure.error.code)
+                }];
             }
             break;
         }
         case CKSyncEngineEventTypeSentRecordZoneChanges: {
             CKSyncEngineSentRecordZoneChangesEvent *sent = event.sentRecordZoneChangesEvent;
             NSMutableArray *records = [NSMutableArray array];
-            for (CKRecord *record in sent.savedRecords) [records addObject:[self describe:record]];
+            for (CKRecord *record in sent.savedRecords) {
+                [self saved:record];
+                [records addObject:[self describe:record]];
+            }
             if (records.count > 0) [self report:@{ @"event" : @"saved", @"records" : records }];
             for (CKSyncEngineFailedRecordSave *failure in sent.failedRecordSaves) {
                 [self failedToSave:failure.record error:failure.error];
@@ -300,7 +344,18 @@ static CKRecord *decode_tag(NSString *tag) {
             }
         }
     }
-    if (obsolete.count > 0) [engine.state removePendingRecordZoneChanges:obsolete];
+    if (obsolete.count > 0) {
+        [engine.state removePendingRecordZoneChanges:obsolete];
+        // Some may have been queued again since the check above. The lock is not held while
+        // calling the engine, which may be waiting for it.
+        NSMutableArray<CKSyncEnginePendingRecordZoneChange *> *again = [NSMutableArray array];
+        @synchronized(self) {
+            for (CKSyncEnginePendingRecordZoneChange *change in obsolete) {
+                if (self.queue[change.recordID.recordName]) [again addObject:change];
+            }
+        }
+        if (again.count > 0) [engine.state addPendingRecordZoneChanges:again];
+    }
     if (changes.count == 0) return nil;
     return [[CKSyncEngineRecordZoneChangeBatch alloc]
         initWithPendingChanges:changes
@@ -311,18 +366,25 @@ static CKRecord *decode_tag(NSString *tag) {
 
 // Guarded by @synchronized(NRSync.class).
 static NRSync *current;
+// Engines with a lower generation were stopped, even if their start arrives late.
+static unsigned long long oldest;
 static NRSync *current_sync(void) {
     @synchronized(NRSync.class) {
         return current;
     }
 }
-static void replace_sync(NRSync *next) {
+// Stops the running engine if it is older than `generation`. Returns whether `next` may start.
+static BOOL replace_sync(unsigned long long generation, NRSync *next) {
     NRSync *previous;
     @synchronized(NRSync.class) {
+        if (generation < oldest) return NO;
+        oldest = generation;
+        if (current && current.generation >= generation) return NO;
         previous = current;
         current = next;
     }
     [previous stop];
+    return YES;
 }
 
 int nr_sync_available(void) { return container_identifier() != nil; }
@@ -336,14 +398,15 @@ void nr_sync_start(unsigned long long generation, const char *state, int zone, n
         sync.event = event;
         sync.context = context;
         sync.queue = @{};
-        replace_sync(sync);
+        if (!replace_sync(generation, sync)) return;
         [sync startWithState:state ? @(state) : nil zone:zone != 0];
     }
 }
 
-void nr_sync_stop(void) {
+// Stops engines with a lower generation.
+void nr_sync_stop(unsigned long long generation) {
     @autoreleasepool {
-        replace_sync(nil);
+        replace_sync(generation, nil);
     }
 }
 
@@ -362,6 +425,8 @@ void nr_sync_now(void) {
         NRSync *sync = current_sync();
         CKSyncEngine *engine = sync.engine;
         if (!engine) return;
+        if (!sync.zoneKnown) [sync createZone];
+        [sync requeue];
         void (^finish)(void) = ^{
         };
 #if TARGET_OS_IOS

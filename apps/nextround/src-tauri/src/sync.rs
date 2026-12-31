@@ -685,6 +685,26 @@ impl State {
         self.base.get(key).map(|entry| entry.tag.as_str())
     }
     pub fn receive(&mut self, name: String, incoming: Incoming) {
+        // Content that both sides already agree on only brings a new tag. Kept waiting, it could
+        // later undo an edit made here and sent in the meantime.
+        if let (
+            false,
+            Incoming::Saved {
+                version,
+                payload,
+                tag,
+            },
+        ) = (
+            self.inbox.contains_key(&name) || self.held.contains_key(&name),
+            &incoming,
+        ) {
+            if let Ok((key, value)) = decode(&name, *version, payload) {
+                if let Some(entry) = self.base.get_mut(&key).filter(|e| e.value == value) {
+                    entry.tag.clone_from(tag);
+                    return;
+                }
+            }
+        }
         self.inbox.insert(name, incoming);
     }
     /// iCloud stored this payload, which may already differ from the current data.

@@ -142,6 +142,11 @@ enum Event {
     Failed {
         code: i64,
     },
+    /// iCloud did not store this record, or the place for all records if `name` is empty.
+    Rejected {
+        name: String,
+        code: i64,
+    },
     Busy {
         value: bool,
     },
@@ -155,6 +160,8 @@ struct Inner {
     account: &'static str,
     busy: bool,
     error: Option<String>,
+    /// Why these records are not in iCloud. A successful fetch does not clear it.
+    rejected: BTreeMap<String, String>,
     /// Callbacks from an engine that was stopped carry an older number and are ignored.
     generation: u64,
     running: bool,
@@ -239,6 +246,7 @@ impl Cloud {
                 account: "unknown",
                 busy: false,
                 error: None,
+                rejected: BTreeMap::new(),
                 generation: 0,
                 running: false,
                 seen: None,
@@ -262,7 +270,12 @@ impl Cloud {
             paused: inner.settings.paused,
             account: inner.account,
             busy: inner.busy,
-            error: inner.error.clone(),
+            error: inner
+                .rejected
+                .values()
+                .next()
+                .or(inner.error.as_ref())
+                .cloned(),
             synced_at: inner.state.synced_at,
             pending: inner.outbox.len(),
             held: inner.state.held.len(),
@@ -297,9 +310,17 @@ impl Cloud {
         inner.generation += 1;
         inner.busy = false;
         inner.outbox.clear();
+        inner.rejected.clear();
+    }
+    /// Stops without changing the setting. Like the methods below, returns the generation from
+    /// which engines may run.
+    pub fn halt(&self) -> u64 {
+        let mut inner = self.lock();
+        Self::stop(&mut inner);
+        inner.generation
     }
     /// Also records that the person knows about sync.
-    pub fn choose(&self, enabled: bool) -> Result<(), String> {
+    pub fn choose(&self, enabled: bool) -> Result<u64, String> {
         let mut inner = self.lock();
         let settings = Settings {
             enabled,
@@ -312,12 +333,13 @@ impl Cloud {
             Self::stop(&mut inner);
             inner.error = None;
         }
-        Ok(())
+        Ok(inner.generation)
     }
     /// Turns sync off and forgets what this device and iCloud had in common.
-    pub fn pause(&self, reason: Paused) -> Result<(), String> {
+    pub fn pause(&self, reason: Paused) -> Result<u64, String> {
         let mut inner = self.lock();
-        self.pause_locked(&mut inner, reason)
+        self.pause_locked(&mut inner, reason)?;
+        Ok(inner.generation)
     }
     fn pause_locked(&self, inner: &mut Inner, reason: Paused) -> Result<(), String> {
         Self::stop(inner);
@@ -366,6 +388,7 @@ impl Cloud {
                 for name in deleted {
                     inner.state.receive(name, Incoming::Deleted);
                 }
+                inner.seen = None;
             }
             Event::FetchDone => {
                 inner.state.synced_at = Some(now());
@@ -374,6 +397,7 @@ impl Cloud {
             Event::Saved { records } => {
                 for record in records {
                     inner.outbox.remove(&record.name);
+                    inner.rejected.remove(&record.name);
                     inner.state.sent(&record.payload, record.tag);
                 }
                 inner.state.synced_at = Some(now());
@@ -382,13 +406,18 @@ impl Cloud {
             }
             Event::Conflict { record } => {
                 let (name, incoming) = record.incoming();
+                inner.rejected.remove(&name);
                 inner.state.receive(name, incoming);
+                inner.seen = None;
             }
             Event::Vanished { name } => {
                 inner.state.vanished(&name);
                 inner.seen = None;
             }
-            Event::ZoneSaved => inner.state.zone = true,
+            Event::ZoneSaved => {
+                inner.state.zone = true;
+                inner.rejected.remove("");
+            }
             Event::ZoneLost => {
                 let known = std::mem::take(&mut inner.state);
                 inner.state.account = known.account;
@@ -401,6 +430,9 @@ impl Cloud {
                 return Ok(Then::Stop);
             }
             Event::Failed { code } => inner.error = Some(message(code)),
+            Event::Rejected { name, code } => {
+                inner.rejected.insert(name, message(code));
+            }
             Event::Busy { value } => inner.busy = value,
         }
         Ok(Then::Tell)
@@ -471,11 +503,18 @@ impl Cloud {
         }
         inner.outbox = inner.state.outbox(&dataset);
         inner.seen = Some(self.fingerprint(&dataset["preferences"], apply));
+        let Inner {
+            outbox, rejected, ..
+        } = inner;
+        rejected.retain(|name, _| name.is_empty() || outbox.contains_key(name));
         let mut queue = Map::new();
         for (name, (key, value)) in &inner.outbox {
             let payload = sync::payload(key, value);
             if payload.len() > RECORD_LIMIT {
-                inner.error = Some("One item is too large for iCloud and stays here.".into());
+                inner.rejected.insert(
+                    name.clone(),
+                    "One item is too large for iCloud and stays here.".into(),
+                );
                 continue;
             }
             queue.insert(
@@ -526,7 +565,7 @@ mod device {
             event: extern "C" fn(*mut c_void, u64, *const c_char),
             context: *mut c_void,
         );
-        fn nr_sync_stop();
+        fn nr_sync_stop(generation: u64);
         fn nr_sync_queue(records: *const c_char);
         fn nr_sync_now();
         fn nr_sync_delete(done: extern "C" fn(*mut c_void, c_int), context: *mut c_void);
@@ -538,7 +577,7 @@ mod device {
         match app.state::<Cloud>().handle(generation, &event) {
             Ok(Then::Nothing) => return,
             Ok(Then::Tell) => {}
-            Ok(Then::Stop) => unsafe { nr_sync_stop() },
+            Ok(Then::Stop) => unsafe { nr_sync_stop(generation + 1) },
             Err(error) => eprintln!("iCloud sync: {error}"),
         }
         let _ = app.emit("sync-changed", ());
@@ -606,11 +645,11 @@ mod device {
     #[tauri::command]
     pub fn set_sync_enabled(app: AppHandle, enabled: bool) -> Result<Status, String> {
         let cloud = app.state::<Cloud>();
-        cloud.choose(enabled)?;
+        let generation = cloud.choose(enabled)?;
         if enabled {
             start(&app);
         } else {
-            unsafe { nr_sync_stop() }
+            unsafe { nr_sync_stop(generation) }
         }
         Ok(cloud.status())
     }
@@ -631,6 +670,9 @@ mod device {
         if !app.state::<Cloud>().available {
             return Err("iCloud is not available in this version of NextRound.".into());
         }
+        // A change on its way could otherwise bring the data back. If the app stops before the end,
+        // the next start notices whether the data is gone.
+        unsafe { nr_sync_stop(app.state::<Cloud>().halt()) }
         let (sender, receiver) = mpsc::channel::<c_int>();
         unsafe { nr_sync_delete(deleted, Box::into_raw(Box::new(sender)).cast()) }
         let code = tauri::async_runtime::spawn_blocking(move || receiver.recv())
@@ -638,13 +680,14 @@ mod device {
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
         if code != 0 {
+            start(&app);
             return Err(format!(
                 "Your data could not be deleted from iCloud (error {code}). Nothing was changed."
             ));
         }
         let cloud = app.state::<Cloud>();
-        cloud.pause(Paused::Deleted)?;
-        unsafe { nr_sync_stop() }
+        let generation = cloud.pause(Paused::Deleted)?;
+        unsafe { nr_sync_stop(generation) }
         Ok(cloud.status())
     }
     /// Versions that were replaced by a change from another device.
@@ -854,5 +897,42 @@ mod tests {
         assert!(c.status().error.unwrap().contains("storage is full"));
         send(&c, json!({"event":"fetchDone"}));
         assert_eq!(c.status().error, None);
+    }
+    #[test]
+    fn a_refused_record_keeps_its_reason_until_it_is_saved() {
+        let c = cloud("rejected");
+        c.choose(true).unwrap();
+        c.start().unwrap();
+        send(&c, json!({"event":"signedIn","user":"me"}));
+        let templates = json!({"version":2,"templates":[],"collections":[{"id":"c1","name":"Mornings","workoutIds":[]}]});
+        write(&c.data.join("workout-templates.json"), &templates).unwrap();
+        c.exchange(dataset(&c, None), true).unwrap();
+        let name = "collection:c1";
+        assert!(c.lock().outbox.contains_key(name));
+        send(&c, json!({"event":"rejected","name":name,"code":25}));
+        send(&c, json!({"event":"fetchDone"}));
+        assert!(c.status().error.unwrap().contains("storage is full"));
+        c.exchange(dataset(&c, None), true).unwrap();
+        assert!(c.status().error.is_some());
+        send(
+            &c,
+            json!({"event":"saved","records":[collection("Mornings", "1")]}),
+        );
+        assert_eq!(c.status().error, None);
+        assert_eq!(c.status().pending, 0);
+    }
+    #[test]
+    fn deleting_stops_the_engine_first_and_can_start_again() {
+        let c = cloud("halt");
+        c.choose(true).unwrap();
+        let first = c.start().unwrap().generation;
+        let floor = c.halt();
+        assert!(first < floor);
+        assert_eq!(
+            c.handle(first, r#"{"event":"zoneSaved"}"#),
+            Ok(Then::Nothing)
+        );
+        assert!(c.status().enabled);
+        assert!(c.start().unwrap().generation >= floor);
     }
 }

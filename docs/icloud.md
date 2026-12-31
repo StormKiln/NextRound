@@ -70,7 +70,7 @@ Replaced versions are in `sync-replaced.json` (the last 200) and can be saved fr
 - **Signed out:** the data stays and sync continues after signing in again.
 - **Different account:** sync turns off. Nothing goes to the new account unless the person turns it on.
 - **Restoring a backup:** every device ends up with the restored data, and the app says so before it asks for confirmation. Turn sync off first to restore only one device. Backups contain no sync state.
-- **Deleting data from iCloud:** removes the zone. Every device keeps its data and turns sync off when it finds out.
+- **Deleting data from iCloud:** sync stops first, so that nothing on its way brings the data back, and then the zone is removed. Every device keeps its data and turns sync off when it finds out, also if it finds out while sending a change.
 
 ## Set up Apple's side
 
