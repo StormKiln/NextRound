@@ -9,15 +9,21 @@ const devices = {
   'narrow iPad window': { width: 507, height: 1000, insets: [32, 0, 20, 0] },
 };
 
-async function open(page: Page, insets: number[]) {
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Set a countdown' })).toBeVisible();
+async function open(page: Page, insets: number[], path = '/') {
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   // Desktop browsers report no safe area, so stand in for the notch and Home indicator.
   await page.addStyleTag({
     content: `:root { ${['top', 'right', 'bottom', 'left']
       .map((side, i) => `--safe-${side}: ${insets[i]}px;`)
       .join(' ')} }`,
   });
+}
+
+async function box(page: Page, selector: string) {
+  const found = await page.locator(selector).boundingBox();
+  if (!found) throw new Error(`Missing layout box for ${selector}`);
+  return found;
 }
 
 /** Controls that are cut off, too small to tap, or would make iOS zoom when focused. */
@@ -63,6 +69,36 @@ for (const [device, { width, height, insets }] of Object.entries(devices)) {
       // The filters once collapsed to one letter per line.
       const label = page.getByText('Group exercises by');
       expect((await label.boundingBox())?.height).toBeLessThan(60);
+    });
+
+    test('history and exercises fit', async ({ page }) => {
+      for (const path of ['/history', '/exercises']) {
+        await open(page, insets, path);
+        expect(await layoutProblems(page)).toEqual([]);
+      }
+    });
+
+    test('a session keeps the timer between its banner and footer', async ({ page }) => {
+      await open(page, insets);
+      await page.getByRole('button', { name: 'Build a session', exact: true }).click();
+      await page.getByLabel('Session name', { exact: true }).fill('Morning flow');
+      for (const mode of ['EMOM', 'AMRAP']) {
+        await page.getByRole('button', { name: `Add ${mode} block`, exact: true }).click();
+        await page.getByRole('button', { name: 'Add block to session', exact: true }).click();
+      }
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Start session', exact: true }).click();
+      await expect(page.locator('.timer-face')).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      const banner = await box(page, '.training-banner');
+      const timer = await box(page, '.timer-face');
+      const movement = await box(page, '.movement');
+      const footer = await box(page, '.session-footer');
+      expect(timer.y).toBeGreaterThanOrEqual(banner.y + banner.height);
+      expect(timer.y + timer.height).toBeLessThanOrEqual(footer.y);
+      // Side by side when there is room, stacked when there is not.
+      if (width > 580) expect(movement.x).toBeGreaterThanOrEqual(timer.x + timer.width);
+      else expect(movement.y).toBeGreaterThanOrEqual(timer.y + timer.height);
     });
 
     for (const [mode, build] of [
@@ -124,4 +160,33 @@ test('exercises reorder by touch', async ({ page, context }) => {
   await touch('touchEnd');
   await expect(names.first()).toHaveText('Push-up');
   await expect(names.nth(1)).toHaveText('Air squat');
+});
+
+test.describe('iPad with a hardware keyboard', () => {
+  test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+
+  test('focus shows, dialogs close with Escape and session blocks reorder', async ({ page }) => {
+    await open(page, [32, 0, 20, 0]);
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab');
+      if (await settings.evaluate((element) => element === document.activeElement)) break;
+    }
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.settings-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.settings-dialog')).toBeHidden();
+    await expect(settings).toBeFocused();
+
+    await page.getByRole('button', { name: 'Build a session', exact: true }).click();
+    for (const mode of ['EMOM', 'Countdown']) {
+      await page.getByRole('button', { name: `Add ${mode} block`, exact: true }).click();
+      await page.getByRole('button', { name: 'Add block to session', exact: true }).click();
+    }
+    await page.getByRole('button', { name: 'Move block 2 up' }).press('Enter');
+    await expect(page.getByLabel('Block 1 name')).toHaveValue('Countdown');
+    await expect(page.getByLabel('Block 2 name')).toHaveValue('EMOM');
+  });
 });
