@@ -34,7 +34,7 @@ The exercise picker derives usage counts and exercise suggestions locally from r
 
 ## iPhone and iPad
 
-The iPhone and iPad app, currently in development, follows this policy too. It has no GitHub updater and no Spotify control.
+The iPhone and iPad app follows this policy too. It has no GitHub updater and no Spotify control.
 
 **Workout notifications (optional, off by default):** When you turn on **Settings → General → Notify me of round changes**, your device asks for permission. NextRound then schedules notifications on the device itself when you leave a running workout. They contain round numbers and exercise names, can appear on the lock screen, and are not sent through any server. They are removed when you return.
 

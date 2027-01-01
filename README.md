@@ -4,9 +4,15 @@
 
 Plan your workout. Run the clock. Track your progress.
 
-NextRound is an offline workout timer and planner for **Apple Silicon Macs running macOS 14 or later**. No account is required. Workouts, personal exercises and saved results are stored on your Mac, and the next release can keep them in step with your other devices through your own iCloud.
+NextRound is a workout timer and planner for **Apple Silicon Macs running macOS 14 or later**, and for **iPhone and iPad with iOS 27 or iPadOS 27**. It works offline and needs no account. Workouts, personal exercises and saved results are stored on your device and kept in step with your other devices through your own iCloud.
 
-**Current release: 3.3.0.** [Download for macOS](https://github.com/StormKiln/NextRound/releases/latest) · [Release notes](docs/release-notes-3.3.0.md) · [Privacy policy](PRIVACY.md)
+**Current release: 4.0.0.** [Download for macOS](https://github.com/StormKiln/NextRound/releases/latest) · [Release notes](docs/release-notes-4.0.0.md) · [Privacy policy](PRIVACY.md)
+
+## On your Mac, iPhone and iPad
+
+NextRound now runs on **iPhone and iPad**, with the timer and its controls laid out for touch. Lock the screen or switch apps and the timer keeps running, with optional notifications for round changes. See [how it behaves](docs/ios.md).
+
+**iCloud sync** keeps workouts, collections, sessions, results, notes, personal exercises, favourites and equipment the same on all your devices, through your own iCloud account. It is on by default, and NextRound tells you before anything is sent. See [how sync works](docs/icloud.md).
 
 ## All your favorites in one place
 
@@ -267,11 +273,9 @@ The 1.13.0 interface, captured in the browser preview with sample data. The macO
 
 ## Data and distribution
 
-The macOS app stores versioned JSON documents with atomic native writes for workout history, saved templates and personal exercises. Core functionality works offline; there is no NextRound account, backend or AI service. Optional [iCloud sync](docs/icloud.md), on by default in builds that support it, copies this data to the person's own iCloud account. Notes stay separate from scores, comparison matching and exercise usage. Only completed sessions explicitly saved by the user appear in history; interrupted-session crash recovery is not available.
+The app stores versioned JSON documents with atomic native writes for workout history, saved templates and personal exercises. Core functionality works offline; there is no NextRound account, backend or AI service. Optional [iCloud sync](docs/icloud.md), on by default in builds that support it, copies this data to the person's own iCloud account. Notes stay separate from scores, comparison matching and exercise usage. Only completed sessions explicitly saved by the user appear in history; interrupted-session crash recovery is not available.
 
-GitHub downloads are Developer ID signed and notarized, with signed in-app updates. TestFlight/App Store builds update through Apple. The two distribution channels have separate local data; switching channels does not transfer your library or history. Updates do not install during an active workout or an unsaved result/note flow.
-
-**In development:** an iPhone and iPad app for iOS 27 and iPadOS 27, built from the same code. It is not released yet. See [how it behaves](docs/ios.md).
+GitHub downloads are Developer ID signed and notarized, with signed in-app updates. TestFlight/App Store builds update through Apple. The iPhone and iPad app is distributed through Apple only. The two Mac distribution channels have separate local data; switching channels does not transfer your library or history unless both use iCloud sync. Updates do not install during an active workout or an unsaved result/note flow.
 
 **Planned:** recommendations matched to available time and desired intensity. These are not shipped features. The existing history-based exercise suggestions are heuristics, not personalized coaching.
 
